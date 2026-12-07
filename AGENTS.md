@@ -116,14 +116,15 @@ ein neuer Tag (`HL2-v2`). Alle Themes liegen linear auf `master`, Commits heisse
 | `HL2-v40` | wie v39, Caps Lock ist zweite Super-Taste statt Escape (`xkb_options caps:super`). |
 | `HL2-v41` | wie v40, Befehlsleiste ohne `b`/`w`: `[m] [Bildschirm] [Workspace] Fenster` mit Leerzeichen, von rechts gelesen, Ausfuehren mit Enter (`a s aa`, `f `, `m a f`); Ziele `> a j`. |
 | `HL2-v42` | wie v41, Befehlsleiste mit eigenen Tasten je Ebene, ohne Leerzeichen: Bildschirm `A`/`S`/`D`, Workspace `a`…`ö`, Fenster Ziffern (`3`, `f3`, `As11`, `mAf`), Eindeutiges sofort ohne Enter, beim Verschieben geht der Fokus mit; Overlays (Leiste, Vorschau, Tickets) schliessen bei Fokuswechsel auf einen anderen Monitor; Alt+Tab im geteilten Tab, Scrollen per Super+Alt+j/k, `#suspend`, waybar-Idle-Inhibitor startet aktiv (Bildschirm bleibt an). |
-| `HL2-v43` | wie v42, 12 Workspaces statt 3 Monitore x 10: Startbildschirm 1-4 links, 5-8 Mitte, 9-12 Laptop, ganze Workspaces verschiebbar (Super+Ctrl+j/k, `#ws`); Super+1…0/ß/´ = 1-12, Befehlsleiste nur noch Workspace-Codes `a s d f j k l ö` + `öa ös öd öf` (`m` = Fenster mitnehmen), Super+h/l = Fokus links/rechts, Super+Shift+j/k = Fenster auf Nachbarbildschirm, Journal per `#journal`, Overlays geben den Fokus beim Schliessen ausdruecklich zurueck, Trainer entfernt. **Aktueller Standard** fuer neue Themes |
+| `HL2-v43` | wie v42, 12 Workspaces statt 3 Monitore x 10: Startbildschirm 1-4 links, 5-8 Mitte, 9-12 Laptop, ganze Workspaces verschiebbar (Super+Ctrl+j/k, `#ws`); Super+1…0/ß/´ = 1-12, Befehlsleiste nur noch Workspace-Codes `a s d f j k l ö` + `öa ös öd öf` (`m` = Fenster mitnehmen), Super+h/l = Fokus links/rechts, Super+Shift+j/k = Fenster auf Nachbarbildschirm, Journal per `#journal`, Overlays geben den Fokus beim Schliessen ausdruecklich zurueck, Trainer entfernt. |
+| `HL2-v44` | wie v43, Overlays (Leiste, Vorschau, Tickets) geben die Tastatur sicher zurueck (nur eines offen, Fokus erst nach dem Verschwinden, schliessen auch bei Workspace-Wechsel), OCR (Super+Print) entfernt, Lern-Panel ohne Shell-Injection, Super+Ctrl+s (ohne Laptop) bleibt nach Reload, Review-Fixes (park, journal, ticket-Zaehler, lock vor dem Schlafen, theme.sh bricht bei rsync-Fehlern ab), toter Code raus. **Aktueller Standard** fuer neue Themes |
 
 Welcher Tag gerade live ist: `theme.sh current` (steht in
 `~/.local/state/wm-theme`; ohne die Datei gilt der Tag auf HEAD).
 
 ## Standard-Bedienung (gilt fuer jedes neue Theme)
 
-Seit `HL2-v4` ist die Bedienung fest, ergaenzt in `HL2-v5` bis `HL2-v43` (Vorschau,
+Seit `HL2-v4` ist die Bedienung fest, ergaenzt in `HL2-v5` bis `HL2-v44` (Vorschau,
 Zwischenablage, Konsole, Pickup-Popups, Workspace-Nummern in waybar,
 Ticket-Board, Befehlsleiste, 12 verschiebbare Workspaces). Alles in dieser Liste gilt fuer
 **jedes** neue Theme, nicht nur fuer HL2: es aendert nur den **Look**
@@ -164,7 +165,7 @@ Wer davon abweicht, fragt vorher.
   Resize-Mode (`Super+r`): h/l = schmaler/breiter, j/k = niedriger/hoeher.
   `Super+Tab` = alle Fenster aller Monitore als Vorschau-Raster (Quickshell; Bild =
   letzter sichtbarer Stand, sway kann verdeckte Fenster nicht abfotografieren).
-  `Super+m` = Ticket-Board (OCR auf Super+Print seit HL2-v43 entfernt).
+  `Super+m` = Ticket-Board (OCR auf Super+Print seit HL2-v44 entfernt).
   `Super+Ctrl+m` = Ticket schnell eintragen (nur Eingabezeile `ask.sh`: `PROJ: Titel #label !prio`, Board bleibt zu).
 - **Befehlsleiste** (Quickshell `quickshell/CommandBar.qml`, Decodierung
   `quickshell/nav.js`, Befehle `quickshell/commands/`; `quickshell ipc call bar
