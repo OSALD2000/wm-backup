@@ -2,7 +2,7 @@
 //
 // Form: GNOME-artig. Links Launcher + Workspaces + Fenstertitel, mittig die
 // Uhr mit Kalender, rechts der Status-Cluster mit echten Klick-Menues.
-// Die Fensterliste ist ein eww-Fenster links (eww/scripts/sidebar.py), nicht
+// Die Fenster zeigt die Befehlsleiste darunter (quickshell/CommandBar.qml), nicht
 // wlr/taskbar: das verliert Fenster hinter Tabs.
 //
 // ALLE Icons stehen als \uXXXX-Escape, nicht als Zeichen. Nerd-Font-Glyphen
@@ -236,17 +236,6 @@
     "format": "v4 {ipaddr}",
     "format-disconnected": "v4 —",
     "tooltip-format": "{ifname}  {ipaddr}/{cidr}\nGateway {gwaddr}"
-  },
-
-  // Kein network#v6: waybar nimmt dort die ERSTE Adresse mit global scope,
-  // und das ist auf diesem Rechner eine ULA (fd00:..., privat, routet nicht
-  // ins Internet). Das Skript filtert fc00::/7 weg und liefert die
-  // oeffentliche 2a02:... — dieselbe, die i3status unter i3 zeigte.
-  "custom/ipv6": {
-    "exec": "~/.config/sway/scripts/ipv6.sh",
-    "interval": 30,
-    "format": "v6 {}",
-    "tooltip": false
   },
 
   "network": {

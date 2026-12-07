@@ -1,7 +1,6 @@
 (deflisten learn
   :initial `{"running":false,"topic":"","elapsed":"","today":"0m","week":"0m","total":"0m","streak":0,"all_today":"0m","all_streak":0,"bars":[],"heat":[],"topics":[],"has_last":false,"suit":0}`
   "~/.config/eww/scripts/learn.py watch")
-(defvar new_topic "")
 
 ; HL2-HUD: Ecken unten auf dem Laptop, unter den Fenstern -> sichtbar auf leerem Workspace
 (defwidget hud [label value ?small ?warn]
@@ -54,7 +53,7 @@
       (label :class "hero-time" :text {learn.running ? learn.elapsed : "0:00:00"})
       (box :halign "center" :space-evenly false :spacing 8
         (button :class "btn go" :visible {!learn.running && learn.topic != ""}
-          :onclick "~/.config/eww/scripts/learn.py start '${learn.topic}'" "▶  Start")
+          :onclick "~/.config/eww/scripts/learn.py start" "▶  Start")
         (button :class "btn stop" :visible {learn.running}
           :onclick "~/.config/eww/scripts/learn.py stop" "■  Stop")
         (button :class "btn ghost" :visible {learn.running} :tooltip "Laufende Session nicht zählen"
@@ -86,17 +85,17 @@
       (for t in {learn.topics}
         (box :class "topic ${t.active ? 'active' : ''}" :space-evenly false
           (button :class "topic-btn" :hexpand true :tooltip "Start / Stop"
-            :onclick "~/.config/eww/scripts/learn.py toggle '${t.name}'"
+            :onclick "~/.config/eww/scripts/learn.py toggle @${t.i}"
             (box :space-evenly false
               (label :xalign 0 :hexpand true :text "${t.active ? '● ' : ''}${t.name}")
               (label :class "muted" :text "${t.today} heute · ${t.total}")))
           (button :class "x" :tooltip "Archivieren (Stunden bleiben erhalten)"
-            :onclick "~/.config/eww/scripts/learn.py archive '${t.name}'" "✕"))))
+            :onclick "~/.config/eww/scripts/learn.py archive @${t.i}" "✕"))))
     (box :class "new" :space-evenly false :spacing 8
-        (label :class "muted" :text "+")
-        (input :hexpand true :value new_topic
-          :onchange "eww update new_topic='{}'"
-          :onaccept "~/.config/eww/scripts/learn.py add '{}' && eww update new_topic=''"))
+        ; Name per ask.sh, nie als {} in die Shell-Zeile (eww setzt ihn ungeschuetzt ein)
+        (button :class "topic-btn" :hexpand true :timeout "120s"
+          :onclick "~/.config/eww/scripts/learn.py add"
+          (label :class "muted" :xalign 0 :text "+  Neues Thema")))
     (box :class "footer" :space-evenly false
       (label :class "muted" :hexpand true :xalign 0
         :text "Alle Themen · heute ${learn.all_today} · 🔥 ${learn.all_streak} Tage")
@@ -371,5 +370,4 @@
         (key :k "Super+Shift+c" :d "Sway neu laden")
         (key :k "Super+Shift+s / Super+Ctrl+s" :d "Monitore anordnen / ohne Laptop")
         (key :k "Print, Ctrl+Print" :d "Screenshot, in Zwischenablage")
-        (key :k "Shift+Print" :d "Bereich in Zwischenablage")
-        (key :k "Super+Print" :d "Text im Bereich erkennen (OCR), in Zwischenablage")))))
+        (key :k "Shift+Print" :d "Bereich in Zwischenablage")))))

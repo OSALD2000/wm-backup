@@ -47,6 +47,15 @@ def main(args):
     if not re.fullmatch(r"\w[\w.-]*", name):
         sys.exit("Session-Name nur aus Buchstaben, Ziffern, . - _")
     known = name in sessions()
+    act = None
+    if tab:  # vor dem Starten pruefen: ein falscher Tab startet nichts
+        if not known:
+            sys.exit(f"{name} gibt es noch nicht, also keinen Tab {tab}: erst #zj {name}")
+        r = subprocess.run([ZELLIJ, "-s", name, "action", "list-tabs", "-j"], capture_output=True, text=True)
+        names = [t["name"] for t in json.loads(r.stdout or "[]")]
+        if not (tab.isdigit() and 1 <= int(tab) <= len(names) or tab in names):
+            sys.exit(f"kein Tab {tab} in {name} (1-{len(names)}: {', '.join(names)})")
+        act = ["go-to-tab", tab] if tab.isdigit() else ["go-to-tab-name", tab]
     con = window(name)
     if con:
         subprocess.run(["swaymsg", "-q", f"[con_id={con}] focus"])
@@ -55,14 +64,9 @@ def main(args):
         subprocess.Popen(["alacritty", "-e", ZELLIJ, "attach", "-c", name], cwd=z or os.path.expanduser("~"),
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                          start_new_session=True)
-    if tab and known:
-        r = subprocess.run([ZELLIJ, "-s", name, "action", "list-tabs", "-j"], capture_output=True, text=True)
-        names = [t["name"] for t in json.loads(r.stdout or "[]")]
-        if not (tab.isdigit() and 1 <= int(tab) <= len(names) or tab in names):
-            sys.exit(f"kein Tab {tab} in {name} (1-{len(names)}: {', '.join(names)})")
-        act = ["go-to-tab", tab] if tab.isdigit() else ["go-to-tab-name", tab]
+    if act:
         subprocess.run([ZELLIJ, "-s", name, "action", *act], stdout=subprocess.DEVNULL)
-    return f"{name}" + (f" Tab {tab}" if tab and known else "") + ("" if known else " (neu)")
+    return f"{name}" + (f" Tab {tab}" if act else "") + ("" if known else " (neu)")
 
 
 if __name__ == "__main__":

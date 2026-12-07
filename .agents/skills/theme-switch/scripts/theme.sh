@@ -46,11 +46,22 @@ export_ref() {  # $1 ref, $2 Zielordner
     git -C "$REPO" archive "$1" | tar -x -C "$2"
 }
 
+# rsync mit Ausgabe ohne Verzeichniszeilen; scheitert es, bleibt $TMP/failed
+# liegen (die Schleifen laufen in Subshells, eine Variable kaeme nicht zurueck)
+rs() {
+    rsync "$@" > "$TMP/rs" || touch "$TMP/failed"
+    grep -v '/$' "$TMP/rs" || true
+}
+failed() {
+    [ -e "$TMP/failed" ] || return 0
+    echo "Abbruch: rsync ist fehlgeschlagen ($1)." >&2; exit 1
+}
+
 # Dateien aus Stand $1 (exportiert), die live fehlen oder anders sind
 drift() {
     map | while read -r src dst; do
         [ -e "$1/$src" ] || continue
-        rsync -rcn $EXCL --out-format="$(fmt "$src" "$dst")" "$1/$src" "$dst" | grep -v '/$' || true
+        rs -rcn $EXCL --out-format="$(fmt "$src" "$dst")" "$1/$src" "$dst"
     done | sed 's|//*|/|g'
 }
 
@@ -69,7 +80,7 @@ list)
 current) current ;;
 status)
     export_ref "$(current)" "$TMP/cur"
-    d=$(drift "$TMP/cur")
+    d=$(drift "$TMP/cur"); failed "Vergleich unvollstaendig"
     [ -z "$d" ] && echo "sauber: live = $(current)" || { echo "abweichend von $(current):"; echo "$d"; }
     ;;
 switch)
@@ -80,7 +91,7 @@ switch)
         { echo "unbekannter Tag: $tag" >&2; exit 1; }
 
     export_ref "$(current)" "$TMP/cur"
-    d=$(drift "$TMP/cur")
+    d=$(drift "$TMP/cur"); failed "Vergleich unvollstaendig"
     if [ -n "$d" ] && [ -z "$force" ]; then
         echo "Abbruch: live weicht vom deployten Stand $(current) ab:" >&2
         echo "$d" >&2
@@ -92,8 +103,9 @@ switch)
     map | while read -r src dst; do
         [ -e "$TMP/new/$src" ] || continue
         mkdir -p "$(dirname "$dst")"
-        rsync -rlc ${dry:+-n} $EXCL --out-format="  $(fmt "$src" "$dst")" "$TMP/new/$src" "$dst" | grep -v '/$' || true
+        rs -rlc ${dry:+-n} $EXCL --out-format="  $(fmt "$src" "$dst")" "$TMP/new/$src" "$dst"
     done
+    failed "Stand nicht gespeichert, nichts neu geladen; Fehler oben beheben, dann nochmal"
     [ -n "$dry" ] && { echo "(Probelauf, nichts geaendert)"; exit 0; }
     mkdir -p "$(dirname "$STATE")"; echo "$tag" > "$STATE"
 
@@ -127,8 +139,9 @@ sync-back)
     map | while read -r src dst; do
         [ -e "$dst" ] || continue
         mkdir -p "$(dirname "$REPO/$src")"
-        rsync -rlc $EXCL --out-format="  $(fmt "$src" "$src")" "$dst" "$REPO/$src" | grep -v '/$' || true
+        rs -rlc $EXCL --out-format="  $(fmt "$src" "$src")" "$dst" "$REPO/$src"
     done
+    failed "Repo nur teilweise aktualisiert"
     echo "Jetzt: git -C $REPO status / diff pruefen, dann committen."
     ;;
 *) sed -n '2,15p' "$0"; exit 1 ;;

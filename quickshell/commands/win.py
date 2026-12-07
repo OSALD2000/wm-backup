@@ -52,6 +52,8 @@ def ids(ctx, codes):
     for c in filter(None, re.split(r"[\s,]+", codes)):
         if c not in tabs:
             raise Fail(f"kein Tab {c}")
+        if tabs[c] in out:
+            raise Fail(f"Tab {c} doppelt")
         out.append(tabs[c])
     return out
 
@@ -188,6 +190,8 @@ def main(cmd, args):
         return f"Workspace {label(cell)} -> {dest.strip()}"
     home = here(ctx)
     dest = target(ctx, dest) if dest else None
+    if dest and dest["number"] == home["number"]:
+        dest = None  # Ziel = hier: wie ohne Ziel, sonst fehlte das Abloesen ueber TMP
     if cmd == "split":
         ws = ids(ctx, head) if head else [t["id"] for t in ctx["tabs"]]
         sway(plan_split(ws, home, dest))
@@ -232,7 +236,7 @@ def selftest():
     assert split_args(["1,2", ">", "öa"]) == ("1,2", "öa")
     assert split_args(["1,2>öa"]) == ("1,2", "öa") and split_args([]) == ("", "")
     assert ids(ctx, "1, 2,11") == [5, 6, 9] and ids(ctx, "") == []
-    for bad in ["x", "1,22"]:
+    for bad in ["x", "1,22", "1,1"]:
         try:
             ids(ctx, bad); raise AssertionError(bad)
         except Fail:

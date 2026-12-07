@@ -1,6 +1,7 @@
 // Gemeinsame Wurzel der Quickshell-Teile: Farben des Themes (root) und der
 // Stand aus $XDG_RUNTIME_DIR/sidebar.json, den eww/scripts/sidebar.py watch schreibt:
-// {"wins": {output: [{id, name, title, focused, active, icon}]}, "grid": [...]}.
+// {"wins": {output: [{id, name, title, focused, active, icon}]}, "grid": [...],
+//  "places": {output: Name}, "focus": output, "ws": workspace}.
 // Teile: Befehlsleiste unter der waybar (Super+f), siehe CommandBar.qml, das
 // Ticket-Board (Super+m), siehe Tickets.qml, und das Vorschau-Raster (Super+Tab),
 // siehe Overview.qml.
@@ -33,7 +34,23 @@ ShellRoot {
         }
     }
 
-    Tickets { shell: root }
-    Overview { shell: root }
-    CommandBar { shell: root }
+    Tickets { id: tickets; shell: root }
+    Overview { id: overview; shell: root }
+    CommandBar { id: bar; shell: root }
+
+    // Nur ein Overlay mit exklusiver Tastatur auf einmal: jedes show() schliesst
+    // die anderen. Sonst konnte ein verdecktes aelteres die Tastatur behalten.
+    // aktives Fenster: fokussiertes, sonst (ein Overlay haelt die Tastatur) das aktive
+    // des fokussierten Bildschirms
+    function current() {
+        const w = state.wins || {}
+        for (const o in w) for (const x of w[o]) if (x.focused) return x.id
+        return ((w[state.focus] || []).find(x => x.active) || {}).id || 0
+    }
+    function only(o) {
+        for (const x of [tickets, overview, bar]) if (x !== o && x.open) x.hide()
+    }
+    // Stelle des Fokus aus sidebar.json: Bildschirm/Workspace. Overlays schliessen,
+    // sobald sie wechselt (Super+N, Super+j/k, Klick auf anderen Monitor).
+    readonly property string spot: (state.focus || "") + "/" + (state.ws || "")
 }

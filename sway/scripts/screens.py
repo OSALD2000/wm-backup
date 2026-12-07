@@ -14,10 +14,14 @@ Zwei Unterschiede zu xrandr, die den Code kuerzer machen:
 """
 
 import json
+import os
 import subprocess
 import sys
 
 LAPTOP = "eDP-1"
+# Super+Ctrl+s (--no-laptop) merkt sich "Laptop aus", damit swaymsg reload
+# (exec_always ohne Option) ihn nicht wieder einschaltet; Super+Shift+s (--laptop) vergisst es
+NO_LAPTOP = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "screens-no-laptop")
 
 
 def swaymsg(*args):
@@ -26,12 +30,15 @@ def swaymsg(*args):
 
 
 def outputs():
-    """-> [(name, w, h, active)] alle angeschlossenen Outputs"""
+    """-> [(name, w, h, active)] alle angeschlossenen Outputs. Aktive mit
+    logischer Groesse (rect, also nach scale), sonst Pixel des Modus."""
     out = []
     for o in json.loads(swaymsg("-r", "-t", "get_outputs")):
         mode = o.get("current_mode") or (o.get("modes") or [None])[-1] or {}
-        out.append((o["name"], mode.get("width", 0), mode.get("height", 0),
-                    o["active"]))
+        rect = o.get("rect") or {}
+        w, h = (rect["width"], rect["height"]) if o["active"] and rect.get("width") else \
+            (mode.get("width", 0), mode.get("height", 0))
+        out.append((o["name"], w, h, o["active"]))
     return out
 
 
@@ -93,7 +100,12 @@ def main():
     all_out = outputs()
     off = set()
 
-    if "--no-laptop" in sys.argv and any(n != LAPTOP for n, *_ in all_out):
+    if not dry and "--no-laptop" in sys.argv:
+        open(NO_LAPTOP, "w").close()
+    elif not dry and "--laptop" in sys.argv and os.path.exists(NO_LAPTOP):
+        os.remove(NO_LAPTOP)
+    no_laptop = "--no-laptop" in sys.argv or ("--laptop" not in sys.argv and os.path.exists(NO_LAPTOP))
+    if no_laptop and any(n != LAPTOP for n, *_ in all_out):
         off.add(LAPTOP)
 
     wanted = [o for o in all_out if o[0] not in off]

@@ -51,7 +51,12 @@ Scope {
     // Tastaturfokus alle Tasten fest und das Fenster dort (Chrome) bekommt keine
     // aus sidebar.json: I3.focusedMonitor bleibt nach "move workspace to output" stehen
     readonly property string focused: shell.state.focus || (I3.focusedMonitor ? I3.focusedMonitor.name : "")
-    onFocusedChanged: if (open && focused !== output) hide()
+    // Fokus wandert weg (anderer Monitor oder Workspace): zu. Kurz nach dem Oeffnen
+    // nicht: dann holt sidebar.json nur den Wechsel nach, der zum Oeffnen gefuehrt hat.
+    property string openedAt: ""
+    property real openedMs: 0
+    readonly property string spot: shell.spot
+    onSpotChanged: if (open) { if (Date.now() - openedMs < 400) openedAt = spot; else if (spot !== openedAt) hide() }
     property string typed: ""
     property var tabHits: []                 // Tab blaettert gerade durch diese Befehle
     property int tabIdx: -1
@@ -97,7 +102,6 @@ Scope {
     }
     readonly property var r: Nav.decode(typed)
     readonly property bool numbers: r.cmd !== null      // "#": Tab-Nummern zeigen
-    readonly property var list: (cell(r.ws) || {}).wins || []
 
     function cell(n) { return snap.find(c => c.number === n) }
     // Anzeige eines Fensters: mit Agenten-Session Zeichen + Werkzeug + Session-Titel
@@ -151,21 +155,28 @@ Scope {
     }
 
     function show() {
+        if (open) return
+        shell.only(cb)
         output = focused
+        openedAt = spot; openedMs = Date.now()
         snap = JSON.parse(JSON.stringify(shell.state.grid || []))
         tabsSnap = JSON.parse(JSON.stringify((shell.state.wins || {})[output] || []))
-        con = 0
-        for (const o in shell.state.wins || {}) for (const w of shell.state.wins[o]) if (w.focused) con = w.id
+        con = shell.current()
         typed = ""; tree = false; treeFilter = ""
         open = true
         keys.forceActiveFocus()
     }
     function hide() { open = false; tree = false; typed = ""; treeFilter = "" }
+    // Zu und danach fn ausfuehren, erst wenn das Overlay weg ist (afterHide):
+    // solange es die Tastatur haelt, kaeme ein Fokuswechsel nicht bei der App an
+    property var pendingFn: null
+    function leave(fn) { pendingFn = fn; hide() }
+    Timer { id: afterHide; interval: 60; onTriggered: { const f = cb.pendingFn; cb.pendingFn = null; if (f) f() } }
+    function refocus(id) { if (id) I3.dispatch(`[con_id=${id}] focus`) }
     // Esc / Klick daneben: zu und den Fokus ausdruecklich zurueckgeben
     function dismiss() {
         const id = con
-        hide()
-        if (id) I3.dispatch(`[con_id=${id}] focus`)
+        leave(() => refocus(id))
     }
     // Stand fuer Befehls-Skripte: Tabs dieses Bildschirms (code = Tab-Nummer),
     // alle Workspaces und die Namen der Bildschirme, wie beim Tippen zu sehen
@@ -180,12 +191,12 @@ Scope {
 
     // Workspace n: hin / aktives Fenster dorthin (Fokus geht mit), sway/scripts/ws.sh
     function apply(action, n) {
-        if (!n || (action === "move" && !con)) return
-        Quickshell.execDetached(action === "move" ? [ws, "move", String(n), String(con)] : [ws, "go", String(n)])
+        if (!n || (action === "move" && !con)) return hide()
+        const argv = action === "move" ? [ws, "move", String(n), String(con)] : [ws, "go", String(n)]
+        leave(() => Quickshell.execDetached(argv))
     }
     function focusWin(id) {
-        if (id) I3.dispatch(`[con_id=${id}] focus`)
-        hide()
+        leave(() => refocus(id))
     }
     function key(ch) {
         if (typed === "" && ch === "m" && !con) return reject()  // nichts zum Verschieben
@@ -199,7 +210,7 @@ Scope {
             return first ? focusWin(first.act.win) : reject()
         }
         const e = Nav.enter(r)
-        if (e === "go" || e === "move") { apply(e, r.ws); hide() }
+        if (e === "go" || e === "move") apply(e, r.ws)
         else if (e === "cmd") run(Nav.parse(r.cmd))
         else if (e === "close") dismiss()
         else reject()
@@ -211,14 +222,14 @@ Scope {
         if (!c.exec || !c.exec.length) { reject(); return say("#" + p.name + ": weder exec noch builtin", true) }
         const x = c.exec[0], home = Quickshell.env("HOME")
         const bin = x[0] === "/" ? x : x.indexOf("~/") === 0 ? home + x.slice(1) : dir + "/" + x
-        call.createObject(cb, { name: p.name, running: true,
-                                environment: { BAR_CONTEXT: JSON.stringify(context()) },
-                                command: [bin, ...c.exec.slice(1), ...p.args] })
-        hide()
+        const env = { BAR_CONTEXT: JSON.stringify(context()) }, id = con, name = p.name
+        const argv = [bin, ...c.exec.slice(1), ...p.args]
+        // erst Overlay weg und Fokus zurueck, dann der Befehl (der darf ihn weiterreichen)
+        leave(() => { refocus(id); call.createObject(cb, { name: name, running: true, environment: env, command: argv }) })
     }
     function click(act) {
         if (act.win) focusWin(act.win)
-        else if (act.go) { apply(r.move ? "move" : "go", act.go.number); hide() }
+        else if (act.go) apply(r.move ? "move" : "go", act.go.number)
         else if (act.cmd) { typed = "#" + act.cmd; keys.forceActiveFocus() }
     }
     // Tab / Shift+Tab: Befehlsnamen ergaenzen (nav.js complete), ergaenzt das
@@ -360,10 +371,11 @@ Scope {
                     id: tab
                     required property var modelData
                     required property int index
-                    // Tab-Nummer nur beim Tippen eines Befehls (#split 1,2 …); -1 beim Ausblenden
-                    readonly property string code: bar.typing && index >= 0 ? String(index + 1) : ""
+                    // Tab-Nummer nur beim Tippen eines Befehls (#split 1,2 …), aus dem beim
+                    // Oeffnen eingefrorenen Stand: genau die Nummer, die der Befehl bekommt
+                    readonly property int snapNr: bar.typing ? cb.tabsSnap.findIndex(w => w.id === modelData.id) + 1 : 0
+                    readonly property string code: snapNr > 0 ? String(snapNr) : ""
                     readonly property bool current: index === bar.active
-                    readonly property bool lit: false
                     readonly property var look: cb.look(modelData)
                     width: bar.tabW; height: tabs.height
 
@@ -378,9 +390,9 @@ Scope {
                     Rectangle {
                         anchors.fill: parent
                         radius: 3
-                        color: tab.lit ? cb.shell.fill : mouse.containsMouse && !tab.current ? cb.shell.hover : tab.current ? "transparent" : cb.shell.box
+                        color: mouse.containsMouse && !tab.current ? cb.shell.hover : tab.current ? "transparent" : cb.shell.box
                         border.width: 1
-                        border.color: tab.lit ? cb.shell.hud : cb.shell.edge
+                        border.color: cb.shell.edge
                         Behavior on color { ColorAnimation { duration: 150 } }
                     }
                     Row {
@@ -504,6 +516,11 @@ Scope {
         id: win
         screen: Quickshell.screens.find(s => s.name === cb.output) || Quickshell.screens[0]
         visible: cb.open
+        readonly property string flag: Quickshell.env("XDG_RUNTIME_DIR") + "/overlay-bar.open"
+        onVisibleChanged: {
+            Quickshell.execDetached(visible ? ["touch", flag] : ["rm", "-f", flag])
+            if (!visible) afterHide.restart()
+        }
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "commandbar-input"
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive

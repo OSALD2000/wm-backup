@@ -15,6 +15,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import urllib.parse
 from datetime import datetime
 
@@ -61,6 +62,22 @@ def render(tpl, title, tags, now):
                .replace("{{time}}", f"{now:%H:%M}").replace("{{tags}}", "[" + ", ".join(tags) + "]"))
 
 
+def publish(path, text):
+    """Erst versteckt + komplett schreiben, dann per link ohne Ueberschreiben
+    veroeffentlichen: ein Abbruch hinterlaesst keine halbe Notiz, eine
+    inzwischen entstandene bleibt unangetastet (FileExistsError = nur oeffnen)."""
+    tmp = os.path.join(os.path.dirname(path), f".{os.path.basename(path)}.{os.getpid()}.tmp")
+    try:
+        with open(tmp, "w") as f:
+            f.write(text)
+        try:
+            os.link(tmp, path)
+        except FileExistsError:
+            pass
+    finally:
+        os.unlink(tmp)
+
+
 def main(text=None):
     """text = Name wie in ask.sh (#note der Befehlsleiste), sonst fragen."""
     if text is None:
@@ -80,8 +97,7 @@ def main(text=None):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(TEMPLATE) as f:
             tpl = f.read()
-        with open(path, "x") as f:
-            f.write(render(tpl, title, tags, datetime.now()))
+        publish(path, render(tpl, title, tags, datetime.now()))
     # sway holt das Obsidian-Fenster bei Aktivierung nicht nach vorn -> selbst fokussieren
     # ponytail: 1 s reicht, wenn Obsidian laeuft; beim Kaltstart bleibt der Fokus, wo er war
     subprocess.Popen(["sh", "-c", 'xdg-open "$1"; sleep 1; swaymsg "[app_id=obsidian] focus"',
@@ -98,6 +114,10 @@ def selftest():
     out = render(DEFAULT, "T", ["a", "b"], datetime(2026, 10, 10, 9, 5))
     assert "erstellt: 2026-10-10 09:05" in out and "tags: [a, b]" in out and "# T" in out
     assert "tags: []" in render(DEFAULT, "T", [], datetime(2026, 1, 1))
+    d = tempfile.mkdtemp()
+    publish(os.path.join(d, "a.md"), "neu")
+    publish(os.path.join(d, "a.md"), "anders")  # vorhandene Notiz bleibt, kein Rest
+    assert open(os.path.join(d, "a.md")).read() == "neu" and os.listdir(d) == ["a.md"]
     print("ok")
 
 

@@ -21,7 +21,7 @@ Scope {
     required property var shell
 
     readonly property string run: Quickshell.env("XDG_RUNTIME_DIR")
-    readonly property string flag: run + "/overview.open"
+    readonly property string flag: run + "/overlay-overview.open"
     readonly property int gap: 14
 
     property bool open: false
@@ -30,7 +30,13 @@ Scope {
     readonly property string focused: shell.state.focus || (I3.focusedMonitor ? I3.focusedMonitor.name : "")
     // Fokus auf anderem Monitor (Klick, Super+j/k): zu, sonst haelt der exklusive
     // Tastaturfokus alle Tasten fest und das Fenster dort bekommt keine
-    onFocusedChanged: if (open && focused !== output) hide()
+    // Fokus wandert weg (anderer Monitor oder Workspace): zu, sonst haelt der
+    // exklusive Tastaturfokus alle Tasten fest. Kurz nach dem Oeffnen nicht: dann
+    // holt sidebar.json nur den Wechsel nach, der zum Oeffnen gefuehrt hat.
+    property string openedAt: ""
+    property real openedMs: 0
+    readonly property string spot: shell.spot
+    onSpotChanged: if (open) { if (Date.now() - openedMs < 400) openedAt = spot; else if (spot !== openedAt) hide() }
     property int sel: 0
     property string filter: ""
     property bool filtering: false
@@ -76,12 +82,14 @@ Scope {
     function outBack(x) { const c = 1.70158; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2) }
 
     function show() {
+        if (open) return
+        shell.only(ov)
         output = focused
+        openedAt = spot; openedMs = Date.now()
         filter = ""; filtering = false; zapId = 0; goId = 0; pointer = null
         stamp = String(Date.now())
-        sel = Math.max(0, all.findIndex(w => w.focused))
-        prev = (all.find(w => w.focused) || {}).id || 0
-        Quickshell.execDetached(["touch", flag])
+        prev = shell.current()
+        sel = Math.max(0, all.findIndex(w => w.id === prev))
         open = true
         outroAnim.stop(); introAnim.restart()
         keys.forceActiveFocus()
@@ -91,17 +99,20 @@ Scope {
         open = false; filtering = false
         introAnim.stop(); outroAnim.restart()
     }
-    // Esc: zu und den Fokus ausdruecklich zurueckgeben
+    // Esc: zu und den Fokus ausdruecklich zurueckgeben, erst wenn das Overlay
+    // weg ist (refocus), sonst kann es die Tastatur noch halten
+    property int pending: 0
     function dismiss() {
+        pending = prev
         hide()
-        if (prev) I3.dispatch(`[con_id=${prev}] focus`)
     }
     function go(w) {
         if (!w) return
         goId = w.id
+        hide()                                   // erst Tastatur frei, dann Ziel
         I3.dispatch(`[con_id=${w.id}] focus`)
-        hide()
     }
+    Timer { id: refocus; interval: 60; onTriggered: if (ov.pending) { I3.dispatch(`[con_id=${ov.pending}] focus`); ov.pending = 0 } }
     // ponytail: Apps mit Rueckfrage (ungespeichert) bleiben stehen, die Kachel blitzt nur
     function kill(w) {
         if (!w) return
@@ -166,7 +177,10 @@ Scope {
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
 
-        onVisibleChanged: if (!visible) Quickshell.execDetached(["rm", "-f", ov.flag])
+        onVisibleChanged: {
+            Quickshell.execDetached(visible ? ["touch", ov.flag] : ["rm", "-f", ov.flag])
+            if (!visible) refocus.restart()
+        }
 
         // abdunkeln, Klick daneben = schliessen
         Rectangle {

@@ -10,6 +10,10 @@ const all = Array.from({ length: 12 }, (_, i) => nav.code(i + 1))
 assert.strictEqual(all.join(" "), "a s d f j k l ö öa ös öd öf")
 assert.strictEqual(new Set(all).size, 12)
 assert.strictEqual(nav.code(13), "")
+// dieselben Codes im Watcher (sidebar.py: grid/code fuer Leiste und Vorschau)
+const py = /^CODES = (\[.*\])$/m.exec(fs.readFileSync(__dirname + "/../eww/scripts/sidebar.py", "utf8"))
+assert.ok(py, "CODES in sidebar.py nicht gefunden")
+assert.deepStrictEqual(JSON.parse(py[1]), all)
 all.forEach((c, i) => assert.strictEqual(d(c).ws, i + 1))
 
 // eindeutig = sofort, nur ö (8) wartet auf Enter

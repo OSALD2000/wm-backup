@@ -22,11 +22,11 @@ Aenderungen an `theme.sh` immer in beiden Kopien nachziehen.
 | Repo-Pfad | Live-Pfad | Was |
 |---|---|---|
 | `sway/config` | `~/.config/sway/config` | Compositor, Keybinds, Workspaces, Farben (`set $hl2_*` …), Autostart |
-| `sway/scripts/` | `~/.config/sway/scripts/` | `lock.sh` (hyprlock, sonst swaylock), `powermenu.sh` (rofi -dmenu), `clip.sh` (Zwischenablage, rofi ueber copyq), `screens.py` (Monitore anordnen, Laptop rechts), `ws.sh` (Workspace 1-12 hin / Fenster dorthin, fuer Super+N und Befehlsleiste), `console.py` (Konsole Super+Shift+Tab), `market.py` (waybar `custom/market`: NY-Zeit + Session), `journal.py` (Trading-Journal), `note.py` (Schnellnotiz Obsidian), `park.py` (Session parken), `ask.sh` (rofi-Eingabezeile, mit `-` Auswahlliste), `ipv6.sh`, `ticket.py` (Tickets als Markdown im Vault, einzige Schreibstelle, CLI fuer Board und Agenten) |
+| `sway/scripts/` | `~/.config/sway/scripts/` | `lock.sh` (hyprlock, sonst swaylock), `powermenu.sh` (rofi -dmenu), `clip.sh` (Zwischenablage, rofi ueber copyq), `screens.py` (Monitore anordnen, Laptop rechts; Super+Ctrl+s = ohne Laptop, gemerkt in `$XDG_RUNTIME_DIR/screens-no-laptop` bis Super+Shift+s), `ws.sh` (Workspace 1-12 hin / Fenster dorthin, fuer Super+N und Befehlsleiste), `console.py` (Konsole Super+Shift+Tab), `market.py` (waybar `custom/market`: NY-Zeit + Session), `journal.py` (Trading-Journal), `note.py` (Schnellnotiz Obsidian), `park.py` (Session parken), `ask.sh` (rofi-Eingabezeile, mit `-` Auswahlliste), `ticket.py` (Tickets als Markdown im Vault, einzige Schreibstelle, CLI fuer Board und Agenten) |
 | `hypr/` | `~/.config/hypr/` | **nur hyprlock** (Sperrbildschirm) + `loading.sh` (Ladebalken). Hyprland selbst wird nicht benutzt |
 | `waybar/` | `~/.config/waybar/` | obere Leiste (`config.jsonc`, `style.css`): Workspaces des Bildschirms als `<Nummer> <Icon>`, sichtbarer Workspace je Monitor hervorgehoben, `custom/agents` = Claude/Codex-Status |
 | `rofi/` | `~/.config/rofi/` | Launcher. Sway ruft `rofi -config ~/.config/rofi/config-nord.rasi` auf; der Name "nord" ist historisch, das aktive Theme steht per `@theme` darin (HL2: `hl2-menu.rasi`). `config.rasi` gehoert zu i3 |
-| `eww/` | `~/.config/eww/` | Desktop-Widgets. HL2: `hud-left`/`hud-right` + Lern-Panel `learn` (Super+Z), Hilfe `info` (Super+Shift+Z), Trading-Journal `journal` (`#journal`, Formular von `sway/scripts/journal.py`). `scripts/learn.py` = Lern-Timer, Daten in `~/.local/share/learn-timer/`; `scripts/sidebar.py` = Watcher fuer die Befehlsleiste (schreibt `$XDG_RUNTIME_DIR/sidebar.json`, startet Quickshell) + Super+q + Super+Shift+h/l (`nudge`) + Bilder fuer das Vorschau-Raster Super+Tab (`snap()`); `scripts/agents.py` = Agenten-Panel `agents` (Super+c) + Tafel `agents-board` (Super+g) + waybar `custom/agents` |
+| `eww/` | `~/.config/eww/` | Desktop-Widgets. HL2: `hud-left`/`hud-right` + Lern-Panel `learn` (Super+Z), Hilfe `info` (Super+Shift+Z), Trading-Journal `journal` (`#journal`, Formular von `sway/scripts/journal.py`). `scripts/learn.py` = Lern-Timer, Daten in `~/.local/share/learn-timer/` (Panel schickt Themen als `@Index`, neues Thema per `ask.sh`: nie Namen in eww-Shell-Zeilen); `scripts/sidebar.py` = Watcher fuer die Befehlsleiste (schreibt `$XDG_RUNTIME_DIR/sidebar.json`, startet Quickshell) + Super+q + Super+Shift+h/l (`nudge`) + Bilder fuer das Vorschau-Raster Super+Tab (`snap()`); `scripts/agents.py` = Agenten-Panel `agents` (Super+c) + Tafel `agents-board` (Super+g) + waybar `custom/agents` |
 | `swaync/` | `~/.config/swaync/` | Benachrichtigungen (Popups als Pickups unten rechts) + Panel hinter der Glocke |
 | `swaylock/` | `~/.config/swaylock/` | Fallback-Sperre |
 | `alacritty/` | `~/.config/alacritty/` | Terminal. `alacritty.toml` importiert die Farbdatei (`hl2.toml`, `nord.toml`), `lambda.txt` = Begruessung |
@@ -38,15 +38,15 @@ Aenderungen an `theme.sh` immer in beiden Kopien nachziehen.
 | `browser/firefox/*.css` | `~/snap/firefox/common/.mozilla/firefox/h5d4ltr7.default/chrome/` | Firefox (Snap) userChrome/userContent |
 | `browser/firefox/user.js` | `…/h5d4ltr7.default/user.js` | schaltet userChrome-Laden ein |
 
-Die Zuordnung steht einmalig in `map()` in
-`.claude/skills/theme-switch/scripts/theme.sh`. Kommt eine neue Komponente dazu,
-nur dort eintragen.
+Die Zuordnung steht in `map()` in `theme.sh` (`.claude/skills/theme-switch/scripts/`,
+gleiche Kopie unter `.agents/skills/`). Kommt eine neue Komponente dazu, dort
+eintragen, in beiden Kopien. `sh tests/docs.sh` prueft, dass Anleitungen und
+Skill-Kopien gleich sind.
 
 Begriffe (Bildschirm, Workspace, Startbildschirm, Workspace-Code, Befehlsleiste): `GLOSSARY.md`.
 
 Nicht im Repo, gehoert aber zum Setup: `~/.config/environment.d/50-wayland.conf`
-(Wayland-Variablen), `/etc/sysctl.d/90-inotify.conf` (`fs.inotify.max_user_watches=524288`: VS Code + IntelliJ brauchen ueber 45000, sonst verliert Quickshell seine Datei-Watches und die Befehlsleiste friert ein), `~/.local/bin/shot-wl` (Screenshots), Pakete `tesseract-ocr` +
-`tesseract-ocr-deu` (OCR auf Super+Print), Paket `ydotool` mit Dienst
+(Wayland-Variablen), `/etc/sysctl.d/90-inotify.conf` (`fs.inotify.max_user_watches=524288`: VS Code + IntelliJ brauchen ueber 45000, sonst verliert Quickshell seine Datei-Watches und die Befehlsleiste friert ein), `~/.local/bin/shot-wl` (Screenshots), Paket `ydotool` mit Dienst
 `systemctl --user enable --now ydotool` (Scrollen per Super+Alt+j/k; `/dev/uinput` per ACL fuer osa),
 `~/Private/obsidian-vault/` (Obsidian-Vault fuer Trading-Journal, Schnellnotiz und Tickets (`Tickets/<PROJEKT>/`); bis HL2-v28 `~/Documents/Obsidian Vault`),
 `~/Private/shell_scripts/` (Lautstaerke-OSD), `~/.local/bin/ticket` (Symlink auf `sway/scripts/ticket.py`), Hinweiszeilen zu `ticket` in `~/.claude/CLAUDE.md` und `~/.codex/AGENTS.md`, `~/.config/rofi/themes/` und
@@ -124,8 +124,8 @@ Welcher Tag gerade live ist: `theme.sh current` (steht in
 ## Standard-Bedienung (gilt fuer jedes neue Theme)
 
 Seit `HL2-v4` ist die Bedienung fest, ergaenzt in `HL2-v5` bis `HL2-v43` (Vorschau,
-Zwischenablage, Konsole, Pickup-Popups, Workspace-Nummern und Fensterzahl in waybar,
-Ticket-Board, Navigator, Befehlsleiste). Alles in dieser Liste gilt fuer
+Zwischenablage, Konsole, Pickup-Popups, Workspace-Nummern in waybar,
+Ticket-Board, Befehlsleiste, 12 verschiebbare Workspaces). Alles in dieser Liste gilt fuer
 **jedes** neue Theme, nicht nur fuer HL2: es aendert nur den **Look**
 (Farben, Schrift, Formen), nicht Tasten, Workspace-Schema, Befehlsleiste oder
 die Bausteine unten. Basis fuer ein neues Theme ist immer der neueste Standard-Tag.
@@ -142,7 +142,8 @@ Wer davon abweicht, fragt vorher.
   (Super+Ctrl+j/k, `#ws`); wird er leer, loescht sway ihn, beim naechsten Mal
   entsteht er wieder auf dem Startbildschirm. Zur Laufzeit nie `workspace N output X`
   schicken: das ueberschreibt den Startbildschirm bis zum Reload. Workspace-Code
-  (Befehlsleiste, waybar): `a s d f j k l ö` = 1-8, `öa ös öd öf` = 9-12.
+  (Befehlsleiste, Vorschau-Raster; die waybar zeigt Nummern): `a s d f j k l ö` = 1-8,
+  `öa ös öd öf` = 9-12.
 - **Tasten:** `Super+1`…`Super+0`, `Super+ß`, `Super+´` = Workspace 1-12, egal auf
   welchem Bildschirm er liegt (Fokus und Maus springen mit, `ws.sh go`);
   mit Shift = aktives Fenster dorthin (Fokus bleibt). `Super+j` / `Super+k` =
@@ -163,8 +164,7 @@ Wer davon abweicht, fragt vorher.
   Resize-Mode (`Super+r`): h/l = schmaler/breiter, j/k = niedriger/hoeher.
   `Super+Tab` = alle Fenster aller Monitore als Vorschau-Raster (Quickshell; Bild =
   letzter sichtbarer Stand, sway kann verdeckte Fenster nicht abfotografieren).
-  `Super+m` = Ticket-Board. `Super+Print` = OCR: Bereich aufziehen,
-  erkannter Text (tesseract, `deu+eng`) landet in der Zwischenablage, Popup bestaetigt.
+  `Super+m` = Ticket-Board (OCR auf Super+Print seit HL2-v43 entfernt).
   `Super+Ctrl+m` = Ticket schnell eintragen (nur Eingabezeile `ask.sh`: `PROJ: Titel #label !prio`, Board bleibt zu).
 - **Befehlsleiste** (Quickshell `quickshell/CommandBar.qml`, Decodierung
   `quickshell/nav.js`, Befehle `quickshell/commands/`; `quickshell ipc call bar
@@ -185,10 +185,19 @@ Wer davon abweicht, fragt vorher.
   Fokus **ausdruecklich** an das vorher aktive Fenster zurueck (`dismiss()`, gilt
   genauso fuer Vorschau-Raster und Ticket-Board; ohne das blieb Chrome manchmal ohne
   Tastatur). Ein ausgefuehrter Befehl schliesst ohne Zuruecksetzen; wechselt der Fokus
-  auf einen anderen Monitor (Klick dort, Super+j/k), geht die Kommandozeile zu, sonst
-  hielte sie alle Tasten fest. Den fokussierten Monitor lesen die Overlays aus
-  `sidebar.json` (`focus`), nicht aus `I3.focusedMonitor`: der bleibt nach
-  `move workspace to output` stehen.
+  auf einen anderen Monitor oder Workspace (Klick dort, Super+j/k, Super+N), geht die
+  Kommandozeile zu, sonst hielte sie alle Tasten fest (`spot` = `focus/ws` aus
+  `sidebar.json`, 400 ms Schonfrist nach dem Oeffnen). Den fokussierten Monitor und
+  Workspace lesen die Overlays aus `sidebar.json` (`focus`, `ws`), nicht aus
+  `I3.focusedMonitor`: der bleibt nach `move workspace to output` stehen. Der Watcher
+  holt beides aus `get_workspaces`, denn haelt ein Overlay die Tastatur, hat der Baum
+  keinen fokussierten Knoten. Aktives Fenster beim Oeffnen = `shell.current()`
+  (fokussiertes, sonst `active` des fokussierten Bildschirms).
+  **Overlays gemeinsam** (Leiste, Vorschau-Raster, Ticket-Board): immer nur eines offen
+  (`shell.only()`), jedes legt beim Anzeigen `$XDG_RUNTIME_DIR/overlay-<name>.open` an
+  (dann keine Vorschau-Bilder), und Fokus zurueckgeben oder Aktionen ausfuehren
+  passiert erst 60 ms nach dem Verschwinden der Flaeche (Timer nach `onVisibleChanged`):
+  vorher landete der Fokus-Befehl noch beim Overlay, und Chrome blieb ohne Tastatur.
   Eingabe (seit HL2-v43) = **Workspace-Code**: `a s d f j k l ö` = 1-8, `öa ös öd öf`
   = 9-12, jede Nummer genau einen Code (`nav.js` `CODES`). Eindeutiges fuehrt sofort
   aus (`now()`), nur `ö` (8) wartet auf Enter. `m` vorne = das beim Oeffnen aktive
@@ -298,12 +307,13 @@ Wer davon abweicht, fragt vorher.
 - **TradingView** (app_id `tradingview`) hat `inhibit_idle visible`: kein
   Sperrbildschirm, solange der Chart zu sehen ist.
 - **Session parken** (`sway/scripts/park.py save|restore [NAME]`, `#park`/`#unpark`): `Super+Ctrl+p` fragt per `ask.sh`
-  einen Namen (ohne NAME), merkt sich je Fenster aller Monitore (ohne Scratchpad) den
-  Workspace und schiebt alle auf Workspace `4` (frei, bis HL2-v42 `36:d6`). `Super+Ctrl+Shift+p` zeigt die
+  einen Namen (ohne NAME), merkt sich je Fenster aller Monitore (ohne Scratchpad und
+  ohne die, die schon auf `4` liegen) den Workspace und schiebt alle auf Workspace `4` (frei, bis HL2-v42 `36:d6`). `Super+Ctrl+Shift+p` zeigt die
   geparkten Sessions (`ask.sh TITEL -` = Auswahlliste), schiebt jedes noch
   offene Fenster zurueck und vergisst die Session. Gleicher Name = Session
-  erweitern. Gespeichert per con_id in `$XDG_RUNTIME_DIR/parked.json`, gilt
-  also nur bis zum Neustart von sway.
+  erweitern. Gespeichert per con_id in `$XDG_RUNTIME_DIR/parked.json` (unter `flock`),
+  gilt also nur bis zum Neustart von sway. Fenster, die sich nicht zurueckschieben
+  lassen, bleiben in der Session.
 - **Zwischenablage** (`Super+Shift+V`, `sway/scripts/clip.sh`): copyq speichert
   (laeuft per `exec_always`), rofi zeigt den Verlauf im Menue-Stil des Themes,
   Enter = `copyq select`, also wieder in die Zwischenablage. Kein eigenes
@@ -335,8 +345,10 @@ Wer davon abweicht, fragt vorher.
   Animiert wie das Ticket-Board (Abtastlinie, Kacheln staffeln herein, Rahmen
   gleitet federnd, gewaehlte Kachel zoomt beim Springen). Bilder macht der
   Watcher in `snap()`, solange ein Fenster sichtbar ist (`$XDG_RUNTIME_DIR/win-shots`,
-  nicht bei Sperre und nicht, solange `$XDG_RUNTIME_DIR/overview.open` liegt =
-  Raster offen, sonst faenden die Bilder das Overlay).
+  nicht bei Sperre und nicht, solange ein `$XDG_RUNTIME_DIR/overlay-*.open` liegt =
+  Overlay offen, sonst faenden die Bilder das Overlay; nach 0,3 s wird geprueft, ob
+  das Fenster noch sichtbar ist). Der Watcher sammelt sway-Ereignisse 50 ms lang und
+  liest den Baum dann einmal (ein Wechsel = mehrere Meldungen).
 - **Ticket-Board** (`Super+m`, Quickshell `Tickets.qml` + `TicketCard.qml`,
   `TicketDetail.qml`, `Chip.qml`, `sway/scripts/ticket.py`): Overlay auf dem
   fokussierten Monitor. Quelle der Wahrheit sind Markdown-Dateien im Vault
@@ -453,7 +465,8 @@ $S sync-back             # live -> Repo (beim Bauen eines Themes)
 
 `switch` kopiert per rsync **ohne --delete**: Dateien, die der Ziel-Tag nicht
 kennt, bleiben liegen und stoeren nicht. Bei ungesicherten Live-Aenderungen
-bricht es ab (`-f` ueberschreibt). Neu geladen wird mit `swaymsg reload`, das
+bricht es ab (`-f` ueberschreibt), ebenso, wenn ein rsync scheitert (dann wird
+weder der Stand gespeichert noch neu geladen). Neu geladen wird mit `swaymsg reload`, das
 waybar, swaync, screens.py und `sidebar.py watch` (startet eww und Quickshell) ueber
 `exec_always` neu startet. eww und Quickshell werden vor dem Reload beendet; aeltere Tags, die
 eww per `exec … eww open` starten, bekommen diese Zeile danach nachgereicht.
@@ -473,8 +486,9 @@ Skills: `theme-erstellen` (neues Theme bauen und taggen), `theme-switch`
   `swaymsg reload` erneut. waybar/swaync haben deshalb `pkill` davor, sonst
   laufen sie doppelt.
 - Sperren immer ueber `sway/scripts/lock.sh`, nie hyprlock direkt: lock.sh
-  schreibt den Startzeitpunkt fuer den Ladebalken und faellt auf swaylock
-  zurueck.
+  schreibt den Startzeitpunkt fuer den Ladebalken, faellt auf swaylock
+  zurueck und wartet, bis ein Lock-Client laeuft (+1 s), damit before-sleep nicht
+  ungesperrt einschlaeft.
 - `learn.py stop` steht vor jedem Lock/Exit/Idle, damit der Lern-Timer nicht
   weiterzaehlt. Beim Aendern von Keybinds erhalten.
 - cool-retro-term hat eine feste app_id und kein `--class`: **jedes**

@@ -77,33 +77,9 @@ exec dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DE
 set $mod Mod4
 set $private_shell /home/osa/Private/shell_scripts
 
-# ── Colors — Nord ─────────────────────────────────────────────────────────────
-# Dieselbe Palette wie waybar, rofi, swaync, swaylock und Alacritty-nord.
-# i3 behaelt sein Grau; die Werte hier gelten nur fuer die Sway-Session.
-set $nord0  #2E3440
-set $nord1  #3B4252
-set $nord2  #434C5E
-set $nord3  #4C566A
-set $nord4  #D8DEE9
-set $nord6  #ECEFF4
-set $nord8  #88C0D0
-set $nord11 #BF616A
-
-# Warme Palette — dieselbe wie waybar, rofi und swaync. Die nord*-Werte
-# darueber stehen nur noch als Referenz drin.
-# Kontraste gegen den Grund #1C1A15: #E8E1CF 13.33:1, #A89B77 6.31:1,
-# #8A8069 4.45:1, #C4553D 3.90:1.
-set $warm         #A89B77
-set $warm_ground  #1C1A15
-set $warm_card    #343026
-set $warm_line    #3A352C
-set $warm_ink     #E8E1CF
-set $warm_dim     #8A8069
-set $warm_brick   #C4553D
-
+# ── Colors — HL2 ──────────────────────────────────────────────────────────────
 # HL2-HUD (2004) — Rahmen zurueckhaltend: aktives Fenster in gedimmtem Gelb
 # (FgColor 255 220 0 @ 39% auf dunklem Grund), rot = DamagedBg 180 0 0.
-# Die warm_*-Werte darueber sind der Vorgaenger.
 set $hl2_bright   #FFDC00
 set $hl2_edge     #74660D
 set $hl2_dim      #8C7A1E
@@ -112,11 +88,9 @@ set $hl2_ground   #141310
 set $hl2_dmg      #B40000
 
 set $black        $hl2_ground
-set $dark         $hl2_line
 set $border_act   $hl2_edge
 set $border_inact $hl2_line
 set $text         $hl2_bright
-set $text_dim     $hl2_dim
 set $urgent       $hl2_dmg
 
 # ── Wallpaper ─────────────────────────────────────────────────────────────────
@@ -160,8 +134,6 @@ bindsym XF86MonBrightnessDown exec --no-startup-id /usr/bin/brightnessctl set 25
 bindsym Print       exec --no-startup-id ~/.local/bin/shot-wl
 bindsym Ctrl+Print  exec --no-startup-id ~/.local/bin/shot-wl clip
 bindsym Shift+Print exec --no-startup-id grim -g "$(slurp)" - | wl-copy
-# OCR: Text aus einem Bereich in die Zwischenablage (tesseract, deu+eng)
-bindsym $mod+Print exec --no-startup-id grim -g "$(slurp)" - | tesseract -l deu+eng - - 2>/dev/null | wl-copy && notify-send OCR "Text in Zwischenablage"
 # Trading-Journal: #journal in der Befehlsleiste (Super+Ctrl+j schiebt Workspaces)
 # Schnellnotiz: Name eintippen, Notiz aus Vorlage im Vault anlegen + in Obsidian oeffnen
 bindsym $mod+Ctrl+n exec --no-startup-id ~/.config/sway/scripts/note.py
@@ -351,7 +323,7 @@ bindsym $mod+Shift+m exec --no-startup-id "$private_shell/get_pwa_id.sh outlook 
 bindsym $mod+Shift+w exec --no-startup-id "$private_shell/get_pwa_id.sh whatsapp   | xargs $private_shell/pwa_launcher.sh"
 # Whiteboard: #open whiteboard (Super+Shift+h verschiebt Fenster)
 bindsym $mod+Shift+o exec --no-startup-id "$private_shell/get_pwa_id.sh office365  | xargs $private_shell/pwa_launcher.sh"
-bindsym $mod+Shift+s exec --no-startup-id ~/.config/sway/scripts/screens.py
+bindsym $mod+Shift+s exec --no-startup-id ~/.config/sway/scripts/screens.py --laptop
 bindsym $mod+Ctrl+s  exec --no-startup-id ~/.config/sway/scripts/screens.py --no-laptop
 
 # ── Floating Rules ────────────────────────────────────────────────────────────

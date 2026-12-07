@@ -33,7 +33,13 @@ Scope {
     readonly property string focused: shell.state.focus || (I3.focusedMonitor ? I3.focusedMonitor.name : "")
     // Fokus auf anderem Monitor (Klick, Super+j/k): zu, sonst haelt der exklusive
     // Tastaturfokus alle Tasten fest und das Fenster dort bekommt keine
-    onFocusedChanged: if (open && focused !== output) hide()
+    // Fokus wandert weg (anderer Monitor oder Workspace): zu, sonst haelt der
+    // exklusive Tastaturfokus alle Tasten fest. Kurz nach dem Oeffnen nicht: dann
+    // holt sidebar.json nur den Wechsel nach, der zum Oeffnen gefuehrt hat.
+    property string openedAt: ""
+    property real openedMs: 0
+    readonly property string spot: shell.spot
+    onSpotChanged: if (open) { if (Date.now() - openedMs < 400) openedAt = spot; else if (spot !== openedAt) hide() }
     property var state:({ projects: [], tickets: [], error: "" })
     property var watched: ({ projects: [], tickets: [], error: "" })  // letzter watch-Stand
     // gemerkt, solange Quickshell laeuft
@@ -237,10 +243,14 @@ Scope {
         errShake.restart(); errTimer.restart()
     }
     property int prev: 0   // aktives Fenster beim Oeffnen, dismiss() gibt ihm den Fokus zurueck
+    property int pending: 0
+    readonly property string flag: Quickshell.env("XDG_RUNTIME_DIR") + "/overlay-tickets.open"
     function show() {
+        if (open) return
+        shell.only(tix)
         output = focused
-        prev = 0
-        for (const o in shell.state.wins || {}) for (const w of shell.state.wins[o]) if (w.focused) prev = w.id
+        openedAt = spot; openedMs = Date.now()
+        prev = shell.current()
         detail = false; editing = ""; pointer = null
         fix()
         open = true
@@ -258,10 +268,12 @@ Scope {
     }
     // Esc / ✕ / Klick daneben: zu und den Fokus ausdruecklich zurueckgeben
     // (sonst blieb Chrome manchmal ohne Tastatur)
+    // erst wenn das Overlay weg ist (refocus), sonst kann es die Tastatur noch halten
     function dismiss() {
+        pending = prev
         hide()
-        if (prev) I3.dispatch(`[con_id=${prev}] focus`)
     }
+    Timer { id: refocus; interval: 60; onTriggered: if (tix.pending) { I3.dispatch(`[con_id=${tix.pending}] focus`); tix.pending = 0 } }
     // Hover waehlt nur bei echter Mausbewegung: Karten, die unter den
     // stillstehenden Zeiger rutschen, nehmen die Auswahl nicht weg
     function hover(p, c, k) {
@@ -479,7 +491,11 @@ Scope {
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
 
-        onVisibleChanged: if (visible) keys.forceActiveFocus()
+        onVisibleChanged: {
+            Quickshell.execDetached(visible ? ["touch", tix.flag] : ["rm", "-f", tix.flag])
+            if (visible) keys.forceActiveFocus()
+            else refocus.restart()
+        }
 
         // abdunkeln, Klick daneben = schliessen
         Rectangle {

@@ -21,6 +21,7 @@ Aufruf: journal.py            Screenshot + Panel (nochmal = abbrechen)
         journal.py save MODUS TYP DATUM ZEIT SYM RICHTUNG BIAS MODEL TF ERGEBNIS [R]
         journal.py cancel | selftest
 """
+import fcntl
 import json
 import os
 import re
@@ -179,6 +180,7 @@ def section(tf, now, note, img):
 
 RUN = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
 PENDING = os.path.join(RUN, "journal-pending.json")
+LOCK = os.path.join(RUN, "journal-save.lock")
 
 
 def eww(*args):
@@ -240,6 +242,13 @@ def crop_chart(path):
     return True
 
 
+def prefill(t):
+    """Vorbelegung Datum + Entry-Zeit aus EINEM NY-Zeitpunkt (sonst um 00:30 Berlin
+    Datum von morgen mit NY-Zeit von gestern)."""
+    t = t.astimezone(NY)
+    return f"{t:%d.%m.%Y}", f"{t:%H:%M}"
+
+
 def cancel():
     eww("close", "journal")
     p = load(PENDING)
@@ -265,7 +274,7 @@ def start():
         with open(last) as f:
             lfm = split(f.read())[0]
         last_open, last_time = lfm.get("result", "offen") == "offen", lfm.get("time_ny", "")
-    now_ny = f"{datetime.now(NY):%H:%M}"
+    date_ny, now_ny = prefill(now.astimezone())
     syms = first(st.get("symbol"), SYMBOLS)
     mods = first(st.get("model"), models() + [NO_MODEL])
     with open(PENDING, "w") as f:
@@ -280,7 +289,7 @@ def start():
             "dirs": [{"v": k, "l": x} for k, x in DIRS.items()],
             "biases": [{"v": k, "l": x} for k, x in BIASES.items()]}
     eww("update", "jr_opts=" + json.dumps(opts), "jr_mode=" + ("add" if last else "new"),
-        "jr_type=live", f"jr_date={now:%d.%m.%Y}", "jr_time=" + (last_time if last else now_ny),
+        "jr_type=live", f"jr_date={date_ny}", "jr_time=" + (last_time if last else now_ny),
         "jr_sym=0", "jr_dir=", "jr_bias=", "jr_model=0", "jr_tf=" + st.get("tf", "5m"), "jr_res=offen", "jr_r=", "jr_err=")
     eww("open", "journal", "--screen", mon)
 
@@ -353,6 +362,11 @@ def mkdirs_slow(d):
 
 
 def save(args):
+    lock = open(LOCK, "w")  # bleibt bis zum Prozessende gehalten
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return  # Doppelklick: der erste Aufruf speichert schon
     p, st = load(PENDING), load(STATE)
     if not p or not os.path.exists(p["tmp"]):
         return cancel()
@@ -378,17 +392,18 @@ def save(args):
     hidden = os.path.join(os.path.dirname(path), f".{img}.tmp")
     shutil.copyfile(p["tmp"], hidden)
     os.replace(hidden, os.path.join(os.path.dirname(path), img))
-    os.remove(p["tmp"])
-    os.remove(PENDING)
     with open(path + ".tmp", "w") as f:
         f.write(join(fm, body.rstrip("\n") + "\n" + section(tf, now, note, img)))
     os.replace(path + ".tmp", path)
+    os.remove(p["tmp"])  # erst jetzt: Notiz steht, Screenshot ist im Vault
+    os.remove(PENDING)
     if st.get("path") and st["path"] != path and args[0] == "add":  # Entry-Zeit hat den Namen geaendert
         os.remove(st["path"])
     st.update(path=path, tf=tf)
     os.makedirs(os.path.dirname(STATE), exist_ok=True)
-    with open(STATE, "w") as f:
+    with open(STATE + ".tmp", "w") as f:
         json.dump(st, f)
+    os.replace(STATE + ".tmp", STATE)
     subprocess.run(["notify-send", "JOURNAL", f"{os.path.basename(path)[:-3]} · {fm['session']} · {tf} gespeichert"])
 
 
@@ -461,6 +476,27 @@ def selftest():
     set_result(fm2, "notrade", "")
     assert fm2["result"] == "notrade" and "result/notrade" in fm2["tags"] and fm2["cssclasses"][-1] == "result-notrade"
     assert build("new", "live", "07.01.2025", "", "0", "long", "bullish", "0", "5m", "notrade", "", p, {})[1]["result"] == "notrade"
+    from zoneinfo import ZoneInfo
+    assert prefill(datetime(2026, 12, 8, 0, 30, tzinfo=ZoneInfo("Europe/Berlin"))) == ("07.12.2026", "18:30")
+    # save ohne echte Seiteneffekte: alles nach tmp, eww/ask/cancel ersetzt (ROOT ist schon tmp)
+    g, run, called = globals(), tempfile.mkdtemp(), []
+    g.update(PENDING=os.path.join(run, "p.json"), STATE=os.path.join(run, "s.json"), LOCK=os.path.join(run, "l"),
+             eww=lambda *a: None, ask=lambda t: "", cancel=lambda: called.append(1))
+    with open(LOCK, "w") as held:  # Doppelklick: zweiter Aufruf gibt still auf
+        fcntl.flock(held, fcntl.LOCK_EX)
+        assert save([]) is None and not called
+    shot = os.path.join(run, "x.png")
+    open(shot, "w").close()
+    with open(PENDING, "w") as f:
+        json.dump({**p, "tmp": shot, "img": "x.png"}, f)
+    real_join, g["join"] = join, lambda *a: 1 / 0
+    try:  # Notiz scheitert -> Screenshot + pending bleiben
+        save(["new", "live", "07.01.2025", "10:00", "0", "long", "bullish", "0", "5m", "offen"])
+        raise AssertionError("join nicht erreicht")
+    except ZeroDivisionError:
+        pass
+    g["join"] = real_join
+    assert os.path.exists(shot) and os.path.exists(PENDING) and not called
     print("ok")
 
 

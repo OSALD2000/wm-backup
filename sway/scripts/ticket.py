@@ -292,7 +292,14 @@ def find(key, tickets):
 
 
 def next_num(project, tickets):
-    pre, n = project.upper() + "-", 0
+    """Naechste freie Nummer; merkt sie in Tickets/.counters.json (Hochwassermarke),
+    damit sie auch nach geleertem Papierkorb nie neu vergeben wird. Nur unter locked."""
+    pre, counters = project.upper() + "-", ROOT / ".counters.json"
+    try:
+        hw = json.loads(counters.read_text())
+    except (OSError, ValueError):
+        hw = {}
+    n = hw.get(project.upper(), 0)
     # auch unlesbare/verirrte Dateien zaehlen: ihre Nummer wird nie neu vergeben
     # auch der Papierkorb: geloeschte Nummern bleiben vergeben
     for f in [*ROOT.glob("*/*.md"), *(VAULT / ".trash").glob("*.md")]:
@@ -304,6 +311,8 @@ def next_num(project, tickets):
             m = re.fullmatch(re.escape(pre) + r"(\d+)", k.upper())
             if m:
                 n = max(n, int(m.group(1)))
+    hw[project.upper()] = n + 1
+    _atomic(counters, json.dumps(hw, sort_keys=True) + "\n")
     return n + 1
 
 
@@ -705,6 +714,11 @@ def selftest():
         assert delete(k4).name == p4.name[:-3] + " (3).md"
         (VAULT / ".trash" / "PROJX-7 Alt.md").write_text("x")  # Papierkorb zaehlt fuer die Nummer
         assert new("PROJX", "Neu") == "PROJX-8"
+        for f in (VAULT / ".trash").glob("PROJX-*"):
+            f.unlink()  # Papierkorb geleert
+        delete("PROJX-8")
+        (VAULT / ".trash" / "PROJX-8 Neu.md").unlink()
+        assert new("PROJX", "Wieder") == "PROJX-9"  # Hochwassermarke haelt die Nummer
         main(["delete", "--", new("WORK", "Per CLI")])
         use_vault(Path(tmp) / "leer", Path(tmp) / "last2")
         assert Watcher().poll() == {"projects": [], "tickets": [], "error": ""}
@@ -733,7 +747,7 @@ def selftest():
         # nur Sonderzeichen: Titel "Mission <id>", voller Text unter ## Ziel; kein LAST, kein WIP-Limit
         for f in (ROOT / "WORK").glob("*.md"):
             f.unlink()
-        LAST.unlink()
+        LAST.unlink(); (ROOT / ".counters.json").unlink()  # wie frischer Vault
         src.write_text(json.dumps({"items": [{"id": n, "text": "???" if n == 5 else f"F{n}", "done": False, "focus": True}
                                              for n in (5, 6, 7, 8)]}))
         assert migrate(src, ms) == ["WORK-5", "WORK-6", "WORK-7", "WORK-8"] and not LAST.exists()

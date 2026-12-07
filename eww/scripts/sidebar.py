@@ -18,6 +18,7 @@ import configparser
 import glob
 import json
 import os
+import select
 import re
 import subprocess
 import sys
@@ -46,7 +47,9 @@ QS = os.path.expanduser("~/.local/bin/quickshell")
 # dem Abmelden. ponytail: alte Bilder geschlossener Fenster bleiben bis dahin.
 SHOTS = os.path.join(RUN, "win-shots")
 SHOT_EVERY = 3  # Sekunden, hoechstens so oft je Fenster
-OVERVIEW = os.path.join(RUN, "overview.open")  # existiert = Raster offen, snap() pausiert
+# Quickshell-Overlays legen overlay-<name>.open an, solange sie zu sehen sind:
+# snap() pausiert dann (sonst faenden die Bilder das Overlay)
+OVERLAYS = os.path.join(RUN, "overlay-*.open")
 # Workspaces 1-12 (Namen "1" … "12"), Startbildschirm 1-4 links, 5-8 Mitte,
 # 9-12 Laptop (sway/config). Codes wie quickshell/nav.js CODES.
 AREAS = ["TERMINAL", "BROWSER", "TRADING", "FREI", "CODE", "CODE 2", "BROWSER 2",
@@ -153,6 +156,11 @@ def focused_output(tree):
     return next((o["name"] for o in tree.get("nodes", []) if has_focus(o)), None)
 
 
+def focused_workspace(tree):
+    return next((ws["name"] for o in tree.get("nodes", []) for ws in o.get("nodes", [])
+                 if has_focus(ws)), None)
+
+
 
 def step(wins, delta):
     """-> id des Fensters delta Schritte weiter, im Kreis; None bei leerer Liste."""
@@ -209,18 +217,22 @@ def windows(node):
 def snap(tree, taken):
     """Sichtbare Fenster fotografieren, je Fenster hoechstens alle SHOT_EVERY s.
     Im Hintergrund (&), damit der Watcher nicht wartet; sleep, damit das Fenster
-    nach dem Wechsel fertig gemalt ist. Gesperrt oder bei offenem Vorschau-Raster
-    nie: grim saehe den Lockscreen bzw. das Overlay."""
+    nach dem Wechsel fertig gemalt ist. Nach dem sleep nur Fenster, die immer noch
+    sichtbar sind (sonst landet bei schnellem Tabwechsel das neue unter der alten
+    Kennung). Gesperrt oder bei offenem Overlay nie: grim saehe Lockscreen bzw. Overlay."""
     now, cmds = time.time(), []
     for w in windows(tree):
         if w.get("visible") and now - taken.get(w["id"], 0) > SHOT_EVERY:
             taken[w["id"]] = now
             r, f = w["rect"], os.path.join(SHOTS, f'{w["id"]}.png')
-            cmds.append(f'grim -s 0.3 -l 1 -g "{r["x"]},{r["y"]} {r["width"]}x{r["height"]}" {f}.tmp && mv {f}.tmp {f}')
+            cmds.append(f'echo "$vis" | grep -qx {w["id"]} && grim -s 0.3 -l 1 '
+                        f'-g "{r["x"]},{r["y"]} {r["width"]}x{r["height"]}" {f}.tmp && mv {f}.tmp {f}')
     if cmds:
         os.makedirs(SHOTS, mode=0o700, exist_ok=True)
-        subprocess.run(["sh", "-c", f"(sleep 0.3; pgrep -x 'hyprlock|swaylock' >/dev/null || [ -e {OVERVIEW} ] || {{ "
-                        + "; ".join(cmds) + "; }) >/dev/null 2>&1 &"])
+        subprocess.run(["sh", "-c", f"(sleep 0.3; pgrep -x 'hyprlock|swaylock' >/dev/null && exit; "
+                        f"ls {OVERLAYS} >/dev/null 2>&1 && exit; "
+                        "vis=$(swaymsg -t get_tree | jq '..|objects|select(.visible? == true and .pid?).id'); "
+                        + "; ".join(cmds) + ") >/dev/null 2>&1 &"])
 
 
 def places(tree):
@@ -271,29 +283,43 @@ def watch():
     # und ist per eww nicht mehr erreichbar -> doppelte HUD-Fenster.
     subprocess.run(["pkill", "-x", "eww"])
     subprocess.run(["pkill", "-x", "quickshell"])
-    subprocess.run(["rm", "-f", OVERVIEW])  # sonst pausiert snap() fuer immer
+    for flag in glob.glob(OVERLAYS):  # sonst pausiert snap() fuer immer
+        os.remove(flag)
     time.sleep(0.3)
     eww("open-many", "hud-left", "hud-right")
     subprocess.Popen([QS], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     apps, index = desktop_apps(), icon_index()  # ponytail: nur beim Start; neue Apps nach Super+Shift+C
     events = subprocess.Popen(["swaymsg", "-m", "-t", "subscribe", '["window","workspace","output","tick"]'],
-                              stdout=subprocess.PIPE, text=True)
-    last, taken, focus = None, {}, None
+                              stdout=subprocess.PIPE)
+    fd = events.stdout.fileno()
+    last, taken, focus, ws = None, {}, None, None
     while True:
         tree = swaymsg("-t", "get_tree")
         snap(tree, taken)
+        # haelt ein Overlay die Tastatur, hat der Baum keinen Fokus mehr, get_workspaces
+        # aber schon (focused = Workspace des Sitzes) -> daher Bildschirm + Workspace
+        top = next((w for w in swaymsg("-t", "get_workspaces") if w["focused"]), {})
         cur = json.dumps({"wins": visible_windows(tree, apps, index),
                           "grid": workspace_entries(tree, apps, index), "places": places(tree),
-                          # Quickshells I3.focusedMonitor bleibt nach "move workspace to output" stehen;
-                          # haelt ein Overlay die Tastatur, ist nichts fokussiert -> letzten Wert behalten
-                          "focus": (focus := focused_output(tree) or focus)})
+                          # Quickshells I3.focusedMonitor bleibt nach "move workspace to output" stehen
+                          "focus": (focus := top.get("output") or focused_output(tree) or focus),
+                          # fokussierter Workspace: Overlays schliessen, wenn er wechselt (Super+N)
+                          "ws": (ws := top.get("name") or focused_workspace(tree) or ws)})
         if cur != last:
             with open(STATE + ".tmp", "w") as f:
                 f.write(cur)
             os.replace(STATE + ".tmp", STATE)  # atomar: Quickshell liest nie halbe Dateien
             last = cur
-        if not events.stdout.readline():
-            return
+        # Warten auf ein Ereignis, hoechstens SHOT_EVERY s (dann neue Bilder auch
+        # ohne Ereignis, z. B. ein laufender Chart). Ereignisse kommen in Schueben
+        # (ein Wechsel = mehrere Meldungen): alles abholen, was binnen 50 ms folgt,
+        # und nur einmal get_tree.
+        if select.select([fd], [], [], SHOT_EVERY)[0]:
+            if not os.read(fd, 65536):
+                return
+            while select.select([fd], [], [], 0.05)[0]:
+                if not os.read(fd, 65536):
+                    return
 
 
 def selftest():
@@ -339,6 +365,8 @@ def selftest():
                            {"name": "9", "nodes": [con(2, "code", True)]}),
                        out("eDP-1", 3840, "99:umbau", {"name": "99:umbau", "nodes": []})]}
     assert places(three) == {"HDMI-A-1": "links", "DP-7": "Mitte", "eDP-1": "Laptop"}
+    assert (focused_output(three), focused_workspace(three)) == ("DP-7", "9")
+    assert focused_workspace({"nodes": []}) is None  # Overlay haelt die Tastatur: nichts fokussiert
     assert places({"nodes": [out("DP-7", 0, ""), out("eDP-1", 1920, "")]}) == {"DP-7": "links", "eDP-1": "Laptop"}
     grid = workspace_entries(three, apps, index)
     assert [e["number"] for e in grid] == list(range(1, 13))

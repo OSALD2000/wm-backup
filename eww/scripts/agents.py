@@ -279,7 +279,7 @@ def codex_details(path):
         t = p.get("type")
         if t == "task_started":
             busy = True
-        elif t == "task_complete":
+        elif t in ("task_complete", "turn_aborted"):  # Esc/Abbruch beendet den Turn auch
             busy = False
         elif t == "token_count":
             ctx = ((p.get("info") or {}).get("last_token_usage") or {}).get("input_tokens") or ctx
@@ -696,6 +696,10 @@ def selftest():
         f.flush()
         assert codex_details(f.name)[0] is True
         f.write('{"type":"event_msg","payload":{"type":"task_complete"}}\n')
+        f.flush()
+        assert codex_details(f.name)[0] is False
+        f.write('{"type":"event_msg","payload":{"type":"task_started"}}\n'
+                '{"type":"event_msg","payload":{"type":"turn_aborted","reason":"interrupted"}}\n')
         f.flush()
         assert codex_details(f.name)[0] is False
     m = [{"r": "du", "t": "a" * 25}, {"r": "tool", "t": "Bash ls"}, {"r": "ai", "t": "x\n" + "b" * 30}]

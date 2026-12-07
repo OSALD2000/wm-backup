@@ -124,21 +124,18 @@ window#waybar.empty #window { padding: 0; }
 #disk,
 #memory,
 #cpu,
-#network.v4,
-#custom-ipv6 {
+#network.v4 {
   color: @ink;
   padding: 0 8px;
 }
 #disk:hover,
 #memory:hover,
 #cpu:hover,
-#network.v4:hover,
-#custom-ipv6:hover { background: @hover; }
+#network.v4:hover { background: @hover; }
 
-/* IP-Adressen sind Fliesstext — gedaempft, damit sie nicht mit den
+/* Die IP-Adresse ist Fliesstext — gedaempft, damit sie nicht mit den
  * Messwerten konkurrieren. */
-#network.v4,
-#custom-ipv6 { color: @ink_dim; font-weight: normal; }
+#network.v4 { color: @ink_dim; font-weight: normal; }
 
 #network.v4,
 #cpu {

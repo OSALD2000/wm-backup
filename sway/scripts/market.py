@@ -8,7 +8,7 @@ Aufruf: market.py | market.py selftest
 """
 import json
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 NY = ZoneInfo("America/New_York")
@@ -40,7 +40,9 @@ def state(t):
 
 
 def tooltip(t):
-    local = lambda m: t.replace(hour=m // 60 % 24, minute=m % 60).astimezone().strftime("%H:%M")
+    # 24:00 = 00:00 des Folgetags (Wanduhr-Addition), sonst falsch an Umstell-Tagen
+    day = t.replace(hour=0, minute=0, second=0, microsecond=0)
+    local = lambda m: (day + timedelta(minutes=m)).astimezone().strftime("%H:%M")
     rows = [f"{n:<7} {a // 60:02d}:{a % 60:02d}-{b // 60 % 24:02d}:{b % 60:02d}  (hier {local(a)}-{local(b)})"
             for n, a, b in SESSIONS]
     return "<tt>" + "\n".join(["Session NY-Zeit", *rows, "OPEN    09:30"]) + "</tt>"
@@ -57,6 +59,10 @@ def selftest():
     assert state(at(2026, 10, 10, 12, 0))[1] == "closed"  # Samstag
     assert state(at(2026, 10, 11, 18, 30)) == ("ASIA in 1h30", "idle")  # Sonntag offen
     tooltip(at(2026, 10, 7, 9, 0))
+    import os, time
+    os.environ["TZ"] = "Europe/Berlin"
+    time.tzset()
+    assert "(hier 02:00-06:00)" in tooltip(at(2026, 11, 1, 9, 0)).split("\n")[1]  # NY stellt um
     print("ok")
 
 

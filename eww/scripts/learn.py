@@ -9,6 +9,7 @@ import fcntl
 import json
 import os
 import shutil
+import subprocess
 import sys
 import time
 from datetime import date, datetime, timedelta
@@ -145,8 +146,8 @@ def stats(d, now):
         "suit": min(100, round(100 * all_days.get(today, 0) / (STREAK_MIN * 60))),  # HUD: Tagesziel in %
         "bars": [{"d": WEEKDAYS[x.weekday()], "pct": round(100 * fd.get(x, 0) / top),
                   "h": fmt(fd.get(x, 0)), "today": x == today} for x in last7],
-        "topics": [{"name": t, "today": fmt(by_topic[t].get(today, 0)), "total": fmt(sum(by_topic[t].values())),
-                    "active": bool(r) and r["topic"] == t} for t in topics],
+        "topics": [{"i": i, "name": t, "today": fmt(by_topic[t].get(today, 0)), "total": fmt(sum(by_topic[t].values())),
+                    "active": bool(r) and r["topic"] == t} for i, t in enumerate(topics)],
         "has_last": bool(d["sessions"]) and not r,
     }
 
@@ -205,6 +206,18 @@ def command(d, cmd, arg, now):
             names[arg]["archived"] = True  # Stunden bleiben erhalten
 
 
+def topic_arg(d, cmd, arg, now):
+    """Panel schickt Themen als @Index (Reihenfolge von stats()["topics"]) statt als
+    Namen, start ohne Namen = Thema oben im Panel."""
+    topics = stats(d, now)["topics"]
+    if arg and arg[0] == "@" and arg[1:].isdigit():
+        i = int(arg[1:])
+        return topics[i]["name"] if i < len(topics) else None
+    if cmd == "start" and not arg:
+        return stats(d, now)["topic"] or None
+    return arg
+
+
 def selftest():
     ts = lambda *a: datetime(*a).timestamp()
     # Mitternacht wird auf zwei Tage aufgeteilt
@@ -238,6 +251,9 @@ def selftest():
     assert stats(d, ts(2026, 9, 21, 12))["suit"] == 50  # 15 von 30 Minuten
     d["sessions"][0]["end"] = ts(2026, 9, 21, 10)
     assert stats(d, ts(2026, 9, 21, 12))["suit"] == 100  # gedeckelt
+    d = {"topics": [{"name": "A", "archived": True}, {"name": "B"}, {"name": "C"}], "sessions": [], "running": None, "last": "C"}
+    assert [topic_arg(d, "toggle", a, 0) for a in ("@0", "@1", "@2", "x")] == ["B", "C", None, "x"]
+    assert topic_arg(d, "start", None, 0) == "C"
     print("selftest ok")
 
 
@@ -252,10 +268,15 @@ if __name__ == "__main__":
         arg = sys.argv[2].strip() if len(sys.argv) > 2 else None
         if cmd == "stop" and arg == "--idle":
             arg = sys.argv[3]
+        if cmd == "add" and not arg:  # Panel: Name per Eingabezeile
+            r = subprocess.run([os.path.expanduser("~/.config/sway/scripts/ask.sh"), "Neues Thema"],
+                               stdout=subprocess.PIPE, text=True)
+            arg = r.stdout.strip() if r.returncode == 0 else None
         with locked():
             d = load()
             now = time.time()
             recover(d, now)
+            arg = topic_arg(d, cmd, arg, now)
             command(d, cmd, arg, now)
             save(d)
             beat()
