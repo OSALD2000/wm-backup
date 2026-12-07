@@ -1,0 +1,24 @@
+// Zellij (Terminal-Multiplexer), Sessions per #zj aus der Befehlsleiste.
+// Unlock-First: alles gesperrt, bis Ctrl+g; so bleiben Ctrl+t (fzf), Ctrl+o (Claude) usw. frei.
+keybinds preset="unlock-first" {
+}
+
+// HL2: HUD-Gelb auf #141310
+themes {
+    hl2 {
+        fg 255 220 0
+        bg 20 19 16
+        red 255 90 60
+        green 168 155 119
+        yellow 255 220 0
+        blue 120 110 80
+        magenta 255 170 0
+        orange 255 170 0
+        cyan 200 180 100
+        black 20 19 16
+        white 255 240 180
+    }
+}
+theme "hl2"
+
+show_startup_tips false

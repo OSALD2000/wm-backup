@@ -66,7 +66,7 @@ run(d, "ticket PRIVATE: Neue Idee #eins #zwei !niedrig !hoch")
 assert.deepStrictEqual(JSON.parse(JSON.stringify(d.tickets[0])), {
   project: "PRIVATE", title: "Neue Idee", labels: ["eins", "zwei"], prio: "hoch", status: "todo"
 })
-run(d, "open Firefox > s s")
+run(d, "open Firefox > Ss")
 assert.ok(d.ws.s2.some(w => w.name === "Firefox" && w.id !== 1))
 assert.strictEqual(d.here, "s")
 assert.throws(() => run(d, "open UnbekannteApp"), /keine App/)
@@ -116,7 +116,7 @@ for (const kind of Object.keys(sb.T().MAKERS)) {
 // Fehler im Lernmodus: lesen, Ausgangszustand wiederherstellen, selbst loesen.
 sb.T().startKind("clear")
 const original = JSON.stringify(sb.T().desk), failedTask = sb.T().task
-type("#only a⏎")
+type("#only 1⏎")
 assert.ok(sb.T().busy)
 assert.strictEqual(sb.T().task, failedTask)
 assert.ok(els.sol.textContent.includes("#clear"))

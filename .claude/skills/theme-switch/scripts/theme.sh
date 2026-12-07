@@ -18,7 +18,7 @@ set -eu
 REPO=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 STATE=${XDG_STATE_HOME:-$HOME/.local/state}/wm-theme
 FFP=$HOME/snap/firefox/common/.mozilla/firefox/h5d4ltr7.default
-DIRS="sway hypr waybar rofi eww swaync swaylock alacritty cool-retro-term quickshell"
+DIRS="sway hypr waybar rofi eww swaync swaylock alacritty cool-retro-term quickshell zellij"
 # Muell in den Live-Ordnern, der nie ins Repo gehoert
 EXCL="--exclude=.git --exclude=__pycache__ --exclude=*.bak* --exclude=themes/ --exclude=*.pak"
 

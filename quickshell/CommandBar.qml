@@ -7,7 +7,8 @@
 // landet darunter. Tastatur bekommt eine Leiste auf "bottom" unter sway nicht,
 // deshalb oeffnet Super+f (`quickshell ipc call bar toggle`) ein Overlay mit
 // exklusivem Fokus, das genau ueber dem Eingabefeld liegt, samt Liste darunter.
-// Eingabe = nav.js: Codes wie `a s s`, `f `, `d`, `m a f` (mit Enter), Befehle
+// Eingabe = nav.js: Codes wie `3`, `f3`, `Sf3`, `mAf` (eindeutig = sofort, sonst
+// Enter: `f`, `S`, `mA`), Befehle
 // `#wort arg …` mit Enter aus commands/commands.json (Tab ergaenzt den Namen):
 //   {"name": {"help": "...", "exec": ["skript", ...]}}  exec[0] = Datei in
 //     commands/, "~/…" oder absoluter Pfad; Woerter nach #name als Argumente
@@ -42,6 +43,10 @@ Scope {
     property bool open: false
     property bool tree: false                // #all offen
     property string output: ""
+    // Fokus auf anderem Monitor (Klick, Super+j/k): zu, sonst haelt der exklusive
+    // Tastaturfokus alle Tasten fest und das Fenster dort (Chrome) bekommt keine
+    readonly property string focused: I3.focusedMonitor ? I3.focusedMonitor.name : ""
+    onFocusedChanged: if (open && focused !== output) hide()
     property string typed: ""
     property var tabHits: []                 // Tab blaettert gerade durch diese Befehle
     property int tabIdx: -1
@@ -147,7 +152,7 @@ Scope {
     }
 
     function show() {
-        output = I3.focusedMonitor ? I3.focusedMonitor.name : ""
+        output = focused
         snap = JSON.parse(JSON.stringify(shell.state.grid || []))
         con = 0
         for (const c of snap) for (const w of c.wins || []) if (w.focused) con = w.id
@@ -179,7 +184,8 @@ Scope {
     function key(ch) {
         if (typed === "" && ch === "m" && !con) return reject()  // nichts zum Verschieben
         if (Nav.decode(typed + ch, ctx).error) return reject()
-        typed += ch                                          // ausgefuehrt wird erst mit Enter
+        typed += ch
+        if (Nav.now(r)) enter()                              // eindeutig: ohne Enter
     }
     function enter() {
         if (tree && treeFilter && typed === "") {            // Suche: Enter = erster Treffer
@@ -233,10 +239,10 @@ Scope {
         else if (name === "Backtab") tab(-1)
         else if (name === "Escape") hide()
         else if (name === "Return") enter()
-        else if (name === "Backspace") typed = r.cmd !== null ? typed.slice(0, -1) : Nav.back(typed)
+        else if (name === "Backspace") typed = typed.slice(0, -1)
         else if (text && text.length === 1) {
             if (r.cmd !== null) typed += text          // Befehl: Text so, wie getippt
-            else key(text.toLowerCase())
+            else key(text)                             // gross = Bildschirm, klein = Workspace
         } else return false
         return true
     }

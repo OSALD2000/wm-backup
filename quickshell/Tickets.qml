@@ -30,7 +30,10 @@ Scope {
     property string output: ""
     // I3 gleich beim Laden verbinden: sonst ist focusedMonitor beim ersten Oeffnen noch leer
     readonly property string focused: I3.focusedMonitor ? I3.focusedMonitor.name : ""
-    property var state: ({ projects: [], tickets: [], error: "" })
+    // Fokus auf anderem Monitor (Klick, Super+j/k): zu, sonst haelt der exklusive
+    // Tastaturfokus alle Tasten fest und das Fenster dort bekommt keine
+    onFocusedChanged: if (open && focused !== output) hide()
+    property var state:({ projects: [], tickets: [], error: "" })
     property var watched: ({ projects: [], tickets: [], error: "" })  // letzter watch-Stand
     // gemerkt, solange Quickshell laeuft
     property string tab: ""          // "" = ALLE

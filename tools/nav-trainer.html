@@ -132,7 +132,7 @@
     <summary id="coverage">Alle Uebungen</summary>
     <div class="topics" id="topics"></div>
   </details>
-  <p class="help">Wie die echte Leiste: [m] [Bildschirm] [Workspace] Fenster, mit Leerzeichen getrennt, von rechts gelesen, dann ⏎ · #befehl arg … ⏎ · Tab ergaenzt · Backspace = zurueck · Esc = leeren.
+  <p class="help">Wie die echte Leiste: [m] [Bildschirm] [Workspace] [Fenster] ohne Leerzeichen: Bildschirm A S D (gross), Workspace a…ö (klein), Fenster 1…9 0 11 … (Ziffern); Eindeutiges sofort, sonst ⏎ · #befehl arg … ⏎ · Tab ergaenzt · Backspace = zurueck · Esc = leeren.
     ⏎ = Enter, ⇥ = Tab. Alle Aktionen sind simuliert. Apps, Notizen und Tickets entstehen nur hier im Trainer.</p>
 </main>
 <script>
@@ -145,7 +145,7 @@ const TITLES = ["README.md", "Pull Request", "NQ 5m", "Standup", "Inbox", "serve
 const SESSIONS = [["claude", "wm-backup Befehlsleiste"], ["claude", "fairgleichen Redesign"], ["codex", "ratingki Review"],
                   ["codex", "atlas Regressionstests"], ["claude", "trading Journal"]]
 const TOOLS = { claude: ["✳", "Claude"], codex: ["◎", "Codex"] }
-const COMMANDS = ["all", "back", "clear", "close", "full", "only", "reset", "split", "open", "park", "unpark", "note", "ticket"]
+const COMMANDS = ["all", "back", "clear", "close", "full", "only", "reset", "split", "open", "park", "unpark", "note", "ticket", "suspend", "zj"]
 const LEVELS = [
   ["1 Fenster", ["winHere"]], ["2 Workspaces", ["goHere"]], ["3 Bildschirme", ["winAny", "output"]],
   ["4 Verschieben", ["move", "moveVisible"]],
@@ -154,7 +154,7 @@ const LEVELS = [
   ["8 Apps", ["open", "openTo"]], ["9 Sessions", ["park", "unpark"]],
   ["10 Notizen & Tickets", ["note", "notePath", "ticket"]]]
 const KIND_NAMES = { winHere: "Fenster hier", goHere: "Workspace hier", winAny: "Fenster woanders", output: "Bildschirm",
-  move: "Verschieben", splitPair: "#split a,s", splitAll: "#split", splitTo: "#split > Ziel", close: "#close", only: "#only",
+  move: "Verschieben", splitPair: "#split 1,2", splitAll: "#split", splitTo: "#split > Ziel", close: "#close", only: "#only",
   full: "#full Code", reset: "#reset", back: "#back", search: "#all Suche",
   winLong: "Fenstercodes ab 11", winAmbiguous: "Code mit Enter", moveVisible: "Auf sichtbaren Workspace",
   clear: "#clear", fullActive: "#full aktiv", fullOff: "Vollbild aus", completion: "Tab-Ergaenzung", all: "#all Baum",
@@ -162,21 +162,21 @@ const KIND_NAMES = { winHere: "Fenster hier", goHere: "Workspace hier", winAny: 
   notePath: "#note mit Ordner", ticket: "#ticket" }
 LEVELS[0][1].push("winLong", "winAmbiguous")
 const GUIDES = {
-  winHere: "Fenstercodes stehen links in den Tabs. Tippe den Code des gewuenschten Fensters und Enter.",
-  winLong: "Fenster 1–10: a s d f g h j k l ö. Ab Fenster 11 geht es mit aa, as, ad … weiter. Der Code steht am Tab, nicht in der Workspace-Karte.",
-  winAmbiguous: "Bei mehr als zehn Fenstern kann a auch der Anfang von aa sein. Enter nimmt genau das Getippte: a + Enter = Fenster 1, aa + Enter = Fenster 11.",
-  goHere: "Ein Buchstabe mit Leerzeichen dahinter ist ein Workspace: a s d f g h j k l ö = 1–10. Beispiel: f + Leerzeichen + Enter wechselt zu Workspace 4 hier.",
-  winAny: "Von rechts gelesen: letzter Teil = Fenster, davor Workspace, davor Bildschirm (a/s/d = links, Mitte, Laptop). Beispiel: a s d + Enter = A2, Fenster 3; f d = Workspace 4 hier, Fenster 3.",
-  output: "Bildschirm + zwei Leerzeichen + Enter: der leere Teil heisst dort sichtbarer Workspace. Beispiel: s, Leerzeichen, Leerzeichen, Enter = Fokus auf S.",
-  move: "m vorne verschiebt das beim Start aktive Fenster, dann [Bildschirm] Workspace und Enter. Beispiel: m a d verschiebt nach A3; der Fokus bleibt zurueck.",
-  moveVisible: "m + Bildschirm + zwei Leerzeichen + Enter verschiebt das aktive Fenster auf den dort sichtbaren Workspace (leerer Teil = sichtbarer).",
-  splitPair: "#split a,s teilt genau diese beiden Tabs; alle anderen bleiben einzelne Tabs. Codes mit Komma trennen, dann Enter.",
+  winHere: "Fenstercodes (Ziffern) stehen links in den Tabs. Tippe die Ziffer des gewuenschten Fensters, es geht sofort hin.",
+  winLong: "Fenster 1–9, 0 = 10. Ab Fenster 11 zweistellig: 11, 12 … Der Code steht am Tab, nicht in der Workspace-Karte.",
+  winAmbiguous: "Bei mehr als zehn Fenstern kann 1 auch der Anfang von 11 sein. Dann wartet die Leiste: 1 + Enter = Fenster 1, 11 = Fenster 11 (sofort).",
+  goHere: "Ein Kleinbuchstabe ist ein Workspace: a s d f g h j k l ö = 1–10. Weil danach noch ein Fenster kommen koennte, braucht es Enter: f + Enter = Workspace 4 hier.",
+  winAny: "Von links: Bildschirm gross (A/S/D = links, Mitte, Laptop), Workspace klein, Fenster Ziffer. Beispiel: As3 = A2, Fenster 3; f3 = Workspace 4 hier, Fenster 3; A3 = sichtbarer Workspace von A, Fenster 3.",
+  output: "Grossbuchstabe allein + Enter = Fokus auf diesen Bildschirm. Beispiel: S + Enter.",
+  move: "m vorne verschiebt das beim Start aktive Fenster, dann [Bildschirm] Workspace, sofort ohne Enter. Beispiel: mAd verschiebt nach A3, md auf Workspace 3 hier; der Fokus geht mit.",
+  moveVisible: "m + Bildschirm + Enter verschiebt das aktive Fenster auf den dort sichtbaren Workspace. Beispiel: mS + Enter.",
+  splitPair: "#split 1,2 teilt genau diese beiden Tabs; alle anderen bleiben einzelne Tabs. Codes mit Komma trennen, dann Enter.",
   splitAll: "#split ohne Codes teilt alle Fenster dieses Workspaces. Ab vier Fenstern legt die echte Leiste zwei Reihen an. Enter fuehrt den Befehl aus.",
-  splitTo: "#split a,s > a j teilt zwei Fenster auf A7. Hinter > steht [Bildschirm] Workspace, ohne Fenstercode. Der Fokus geht mit.",
-  close: "#close a,s schliesst genau die angegebenen Fenster. Achte auf Code UND Titel, wenn dieselbe App mehrfach offen ist.",
-  only: "#only a behaelt Fenster a und schliesst den Rest hier. Auch mehrere Codes mit Komma sind erlaubt.",
+  splitTo: "#split 1,2 > Aj teilt zwei Fenster auf A7. Hinter > steht [Bildschirm] [Workspace], ohne Fenstercode. Der Fokus geht mit.",
+  close: "#close 1,2 schliesst genau die angegebenen Fenster. Achte auf Code UND Titel, wenn dieselbe App mehrfach offen ist.",
+  only: "#only 1 behaelt Fenster 1 und schliesst den Rest hier. Auch mehrere Codes mit Komma sind erlaubt.",
   clear: "#clear schliesst alle Fenster im aktuellen Workspace. In der echten Leiste koennen Apps bei ungespeicherten Daten noch nachfragen.",
-  full: "#full a schaltet Vollbild fuer Fenster a um. Ohne Code wirkt #full auf das aktive Fenster.",
+  full: "#full 1 schaltet Vollbild fuer Fenster 1 um. Ohne Code wirkt #full auf das aktive Fenster.",
   fullActive: "#full ohne Argument schaltet Vollbild fuer das aktive Fenster um. Es muss kein Fenstercode dahinter stehen.",
   fullOff: "#full ist ein Umschalter: auf einem Fenster im Vollbild schaltet derselbe Befehl Vollbild wieder aus.",
   reset: "#reset loest alle Teilungen dieses Workspaces auf. Unterstrichene Tabs gehoeren zu einer Teilung; danach sind wieder alle einzelne Tabs.",
@@ -185,7 +185,7 @@ const GUIDES = {
   all: "#all und Enter zeigt den Fensterbaum mit dem kuerzesten Navigationscode pro Fenster. Tippe daraus den Code des Ziels. Enter oder Esc schliesst den Baum.",
   search: "#all text und Enter filtert den Baum nach App, Titel oder Agenten-Session. Noch ein Enter nimmt den ersten Treffer; andere Treffer erreichst du mit ihrem Code.",
   open: "#open name startet eine App im aktuellen Workspace. Hier den App-Namen aus der Aufgabe verwenden, auch mehrere Woerter. Beispiel: #open Firefox. Die echte Leiste akzeptiert auch Desktop-Kennungen.",
-  openTo: "#open name > ziel startet eine App am Ziel. Beispiel: #open firefox > a j startet Firefox auf A7 und wechselt dorthin.",
+  openTo: "#open name > ziel startet eine App am Ziel. Beispiel: #open firefox > Aj startet Firefox auf A7 und wechselt dorthin.",
   park: "#park name merkt sich die Plaetze aller Fenster aller Bildschirme und parkt sie auf D6. Fenster, die schon auf D6 liegen, bleiben unberuehrt. Gleicher Name erweitert die Session.",
   unpark: "#unpark name stellt noch offene Fenster an ihre alten Plaetze zurueck und vergisst diese Session. Ohne Namen zeigt die echte Leiste eine Auswahl; hier ueben wir den direkten Aufruf.",
   note: "#note Titel #tag legt eine Schnellnotiz unter Notizen/ an und oeffnet sie. Mehrere Tags sind erlaubt. Existiert die Notiz, wird sie nur geoeffnet.",
@@ -211,7 +211,7 @@ function mkAgent(t) { return { id: uid++, name: "Alacritty", title: t[1], tool: 
 function makeDesk() {
   const ws = {}
   for (const s of SCREENS) for (let w = 1; w <= 10; w++) ws[key(s, w)] = Array.from({ length: Math.random() < .3 ? 0 : 1 + rnd(4) }, mkWin)
-  ws[key(any(SCREENS), 1 + rnd(10))] = Array.from({ length: 11 + rnd(9) }, mkWin)   // ein voller: Codes aa …
+  ws[key(any(SCREENS), 1 + rnd(10))] = Array.from({ length: 11 + rnd(9) }, mkWin)   // ein voller: Codes ab 11
   for (const t of SESSIONS) ws[key(any(SCREENS), any([1, 3, 4]))].push(mkAgent(t))
   const d = { ws, visible: {}, here: any(SCREENS), focus: 0, full: 0, prev: null, last: {}, parked: {}, notes: {}, tickets: [], treeSeen: 0, query: "" }
   for (const s of SCREENS) d.visible[s] = 1 + rnd(10)
@@ -272,10 +272,10 @@ function idsOf(snap, codes) {
   })
 }
 function targetOf(snap, t) {
-  const m = new RegExp("^(?:([asd]) )?([" + KEYS + "])$").exec(t.split(/\s+/).join(" "))
-  if (!m) throw new Fail("Ziel versteht nur [a|s|d] a…ö, z. B. a j = A7")
-  const s = m[1] || snap.here
-  return { s, w: KEYS.indexOf(m[2]) + 1 }
+  const m = new RegExp("^([ASD]?)([" + KEYS + "]?)$").exec(t.trim())
+  if (!m || !t.trim()) throw new Fail("Ziel versteht nur [A|S|D][a…ö], z. B. Aj = A7")
+  const s = m[1].toLowerCase() || snap.here
+  return { s, w: m[2] ? KEYS.indexOf(m[2]) + 1 : snap.visible[s] }
 }
 function parkDesk(d, name) {
   const saved = Object.hasOwn(d.parked, name) ? d.parked[name] : {}
@@ -351,6 +351,14 @@ function command(d, snap, text) {
       d.tickets.push({ project, title, labels, prio: prios.at(-1) || "mittel", status: "todo" })
       return "ticket"
     }
+    case "suspend":
+      // ponytail: nur Pruefung der Eingabe, keine Uebungsaufgabe; MAKERS erweitern, wenn geuebt werden soll.
+      if (head && !/^[1-9][0-9]*$/.test(head)) throw new Fail("Minuten als Zahl ab 1")
+      return "suspend"
+    case "zj":
+      // ponytail: nur Pruefung der Eingabe wie suspend, Zellij-Tabs simuliert der Trainer nicht.
+      if (head && !/^\w[\w.-]*(\s|$)/u.test(head)) throw new Fail("Session-Name nur aus Buchstaben, Ziffern, . - _")
+      return "zj"
     default: throw new Fail("unbekannt: #" + p.name)
   }
 }
@@ -359,8 +367,10 @@ function command(d, snap, text) {
 // eigener Name: route/fail/code/… gehoeren nav.js (globale Funktionen)
 function pathTo(d, id) {
   const p = where(d, id)
-  return route(p.s, p.w, p.i, d.here, d.visible[p.s]) + "⏎"
+  return typedSol(d, route(p.s, p.w, p.i, d.here, d.visible[p.s]))
 }
+// ⏎ nur, wenn die Leiste nicht schon sofort ausfuehrt (nav.js now())
+const typedSol = (d, t) => t + (now(decode(t, ctxOf(d))) ? "" : "⏎")
 const desc = w => { const L = look(w); return (L.glyph ? L.glyph + " " : "") + L.name + " · „" + L.title + "“" }
 function place(d, id) {
   const p = where(d, id)
@@ -375,17 +385,17 @@ const MAKERS = {
   winLong(d) {
     while (here(d).length < 12) here(d).push(mkWin())
     const w = here(d)[10]; if (d.focus === w.id) d.focus = here(d)[1].id
-    return { text: `Fokus auf ${desc(w)} (Fenster 11)`, sol: "aa⏎", ok: x => x.focus === w.id }
+    return { text: `Fokus auf ${desc(w)} (Fenster 11)`, sol: "11", ok: x => x.focus === w.id }
   },
   winAmbiguous(d) {
     while (here(d).length < 12) here(d).push(mkWin())
     d.focus = here(d)[1].id
     const id = here(d)[0].id
-    return { text: `Fokus auf ${desc(here(d)[0])} (Fenster 1, Code a)`, sol: "a⏎", ok: x => x.focus === id }
+    return { text: `Fokus auf ${desc(here(d)[0])} (Fenster 1, Code 1)`, sol: "1⏎", ok: x => x.focus === id }
   },
   goHere(d) {
     const s = d.here, w = otherWs(d, s)
-    return { text: `Gehe zu Workspace ${w % 10} ${AREAS[w - 1]}`, where: "hier", sol: KEYS[w - 1] + " ⏎",
+    return { text: `Gehe zu Workspace ${w % 10} ${AREAS[w - 1]}`, where: "hier", sol: KEYS[w - 1] + "⏎",
              ok: x => x.here === s && x.visible[s] === w }
   },
   winAny(d) {
@@ -396,20 +406,20 @@ const MAKERS = {
   },
   output(d) {
     const s = any(SCREENS.replace(d.here, ""))
-    return { text: `Fokus auf Bildschirm ${s.toUpperCase()} (${NAMES[s]})`, sol: s + "  ⏎", ok: x => x.here === s }
+    return { text: `Fokus auf Bildschirm ${s.toUpperCase()} (${NAMES[s]})`, sol: s.toUpperCase() + "⏎", ok: x => x.here === s }
   },
   move(d) {
     const a = where(d, d.focus), s = any(SCREENS); let w = 1 + rnd(10)
     if (s === a.s && w === a.w) w = w % 10 + 1
     const id = d.focus
     return { text: `Aktives Fenster (${desc(here(d).find(x => x.id === id))}) nach ${lbl(s, w)} ${AREAS[w - 1]}`,
-             sol: "m " + (s === d.here ? "" : s + " ") + KEYS[w - 1] + "⏎",
+             sol: "m" + (s === d.here ? "" : s.toUpperCase()) + KEYS[w - 1],
              ok: x => { const p = where(x, id); return p && p.s === s && p.w === w } }
   },
   moveVisible(d) {
     const s = any(SCREENS.replace(d.here, "")), w = d.visible[s], id = d.focus
     return { text: `Aktives Fenster nach Bildschirm ${s.toUpperCase()}, auf den dort sichtbaren Workspace ${w % 10}`,
-      sol: "m " + s + "  ⏎", ok: x => { const p = where(x, id); return p && p.s === s && p.w === w } }
+      sol: "m" + s.toUpperCase() + "⏎", ok: x => { const p = where(x, id); return p && p.s === s && p.w === w } }
   },
   splitPair(d) {
     const l = here(d); if (l.length < 3) return null
@@ -428,7 +438,7 @@ const MAKERS = {
     const l = here(d); if (l.length < 2) return null
     const [i, j] = pick2(l.length), a = l[i].id, b = l[j].id, s = any(SCREENS), w = otherWs(d, s)
     return { text: `${desc(l[i])} und ${desc(l[j])} nebeneinander auf ${lbl(s, w)} ${AREAS[w - 1]}`,
-             sol: `#split ${code(i)},${code(j)} > ${s === d.here ? "" : s + " "}${KEYS[w - 1]}⏎`,
+             sol: `#split ${code(i)},${code(j)} > ${s === d.here ? "" : s.toUpperCase()}${KEYS[w - 1]}⏎`,
              ok: x => grouped(x, [a, b]) && [a, b].every(id => { const p = where(x, id); return p.s === s && p.w === w }) }
   },
   close(d) {
@@ -518,7 +528,7 @@ function openTask(d, remote) {
   const name = any(APPS), s = remote ? any(SCREENS.replace(d.here, "")) : d.here
   const w = remote ? otherWs(d, s) : d.visible[s], k = key(s, w), old = d.ws[k].map(x => x.id)
   return { text: `${name} neu starten auf ${lbl(s, w)}${remote ? "" : " (hier)"}`,
-    sol: "#open " + name + (remote ? " > " + s + " " + KEYS[w - 1] : "") + "⏎",
+    sol: "#open " + name + (remote ? " > " + s.toUpperCase() + KEYS[w - 1] : "") + "⏎",
     ok: x => x.ws[k].some(a => a.name === name && !old.includes(a.id)) }
 }
 function noteTask(d, folder) {
@@ -617,12 +627,13 @@ function reject() {
   miss++; flash("bad"); renderStats()
   if (learning) {
     helped = true
-    $("sol").textContent = "Die Eingabe passt hier nicht: hoechstens [Bildschirm] [Workspace] Fenster, Bildschirm a/s/d, Workspace ein Buchstabe. "
+    $("sol").textContent = "Die Eingabe passt hier nicht: [m] [Bildschirm A/S/D] [Workspace a…ö] [Fenster Ziffern], in dieser Reihenfolge. "
       + "Backspace loescht ein Zeichen; Esc leert die Eingabe. F1 zeigt einen Loesungsweg."
   }
 }
 
-const ctx = () => ({ screens: SCREENS, here: snap.here, wins: (s, w) => snap.ws[key(s, w || snap.visible[s])] || [] })
+const ctxOf = d => ({ screens: SCREENS, here: d.here, wins: (s, w) => d.ws[key(s, w || d.visible[s])] || [] })
+const ctx = () => ctxOf(snap)
 function treeRows(d, f) {
   const out = []
   for (const s of SCREENS) for (let w = 1; w <= 10; w++) {
@@ -643,7 +654,7 @@ function handleKey(name, ch) {
   const c = ctx(), r = decode(typed, c)
   if (name !== "Tab" && name !== "Backtab") tabHits = []
   if (name === "Escape") { typed = ""; tree = false; filter = "" }
-  else if (name === "Backspace") typed = r.cmd !== null ? typed.slice(0, -1) : back(typed)
+  else if (name === "Backspace") typed = typed.slice(0, -1)
   else if (name === "Tab" || name === "Backtab") {
     if (r.cmd === null || /\s/.test(r.cmd)) return true
     usedTab = true
@@ -661,11 +672,8 @@ function handleKey(name, ch) {
       if (!f) { reject(); return true }
       focusWin(desk, f.id); return finishAction()
     }
-    const e = enter(r), s = r.screen || snap.here
-    if (e === "win") { focusWin(desk, (c.wins(s, r.ws)[r.match] || {}).id); return finishAction() }
-    if (e === "go") { goWs(desk, s, r.ws); return finishAction() }
-    if (e === "output") { goWs(desk, s, desk.visible[s]); return finishAction() }
-    if (e === "move") { moveWin(desk, snap.focus, s, r.ws || snap.visible[s]); return finishAction() }
+    if (act(r, c)) return true
+    const e = enter(r)
     if (e === "cmd") {
       try {
         const kind = command(desk, snap, r.cmd)
@@ -681,14 +689,25 @@ function handleKey(name, ch) {
   } else if (ch && ch.length === 1) {
     if (r.cmd !== null) typed += ch
     else {
-      const k = ch.toLowerCase()
-      if (typed === "" && k === "m" && !snap.focus) { reject(); return true }
-      if (decode(typed + k, c).error) { reject(); return true }
-      typed += k                                     // ausgefuehrt wird erst mit Enter
+      if (typed === "" && ch === "m" && !snap.focus) { reject(); return true }
+      if (decode(typed + ch, c).error) { reject(); return true }
+      typed += ch
+      const r2 = decode(typed, c)
+      if (now(r2)) return act(r2, c)                // eindeutig: ohne Enter
     }
   } else return false
   render()
   return true
+}
+// Sprung/Verschieben der Leiste (wie CommandBar.qml enter()); false = keine solche Aktion
+function act(r, c) {
+  const e = enter(r), s = r.screen || snap.here
+  if (e === "win") focusWin(desk, (c.wins(s, r.ws)[r.match] || {}).id)
+  else if (e === "go") goWs(desk, s, r.ws)
+  else if (e === "output") goWs(desk, s, desk.visible[s])
+  else if (e === "move") { moveWin(desk, snap.focus, s, r.ws || snap.visible[s]); focusWin(desk, snap.focus) }   // Fokus geht mit
+  else return false
+  return finishAction()
 }
 // eine Aktion ist fertig: Ziel erreicht oder Fehler
 function finishAction() { if (task.ok(desk)) done(); else lose("Ziel nicht erreicht"); return true }

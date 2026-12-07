@@ -27,6 +27,9 @@ Scope {
     property bool open: false
     property string output: ""
     readonly property string focused: I3.focusedMonitor ? I3.focusedMonitor.name : ""
+    // Fokus auf anderem Monitor (Klick, Super+j/k): zu, sonst haelt der exklusive
+    // Tastaturfokus alle Tasten fest und das Fenster dort bekommt keine
+    onFocusedChanged: if (open && focused !== output) hide()
     property int sel: 0
     property string filter: ""
     property bool filtering: false

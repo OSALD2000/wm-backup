@@ -80,6 +80,7 @@ machen einen spaeteren Fix oder Rueckbau billig.
 | Sperre | `~/.config/hypr/hyprlock.conf` (+ `swaylock/config` als Fallback) | testen mit `~/.config/sway/scripts/lock.sh` |
 | Terminal | `~/.config/alacritty/<theme>.toml`, import in `alacritty.toml` umstellen | neues Fenster |
 | Konsole | `~/.config/cool-retro-term/profile.json`, oder per Rechtsklick -> Settings einstellen, schliessen, `~/.config/sway/scripts/console.py dump` | Konsole schliessen, Super+Shift+Tab |
+| Zellij | `~/.config/zellij/config.kdl`, Block `themes` (RGB) | neue Session oder `#zj` auf eine neue |
 | Browser | `~/.config/chrome-hl2-theme/`, Firefox `…/h5d4ltr7.default/chrome/` | Browser-Neustart |
 
 Konventionen aus den bisherigen Themes, die sich bewaehrt haben:
@@ -104,9 +105,9 @@ Konventionen aus den bisherigen Themes, die sich bewaehrt haben:
   wie `button.focused`), `custom/market` (Klassen `active`/`idle`/`closed`), `custom/agents` (Klassen `busy`/`idle`/`new`/`none`), die swaync-Popups (Pickups
   unten rechts, Block `.floating-notifications` in `swaync/style.css`), das
   Zwischenablage-Menue `clip.sh`, die Eingabezeile `ask.sh` (Journal, Schnellnotiz, Ticket-Schnelleingabe, Session parken), das Vorschau-Raster (Quickshell `Overview.qml`, Farben oben in `shell.qml`), die Befehlsleiste (Quickshell `CommandBar.qml`, Farben oben in `shell.qml`), die
-  Ticket-Board (Quickshell `Tickets.qml`/`TicketCard.qml`/`TicketDetail.qml`/`Chip.qml`: Farben ueber `root` in `shell.qml` inkl. `warn`, `ticket.py` unveraendert), das Agenten-Panel (eww `agents` + Tafel `agents-board`, `.ag-*`), das Journal-Panel (eww `journal`, `.jr-*` + `.ms-*`, `sway/scripts/journal.py`) und die Konsole (cool-retro-term, eigenes `profile.json` in den Farben des
-  Themes). Nach dem Umbau alle einmal ausprobieren:
-  `notify-send`, Befehlsleiste (Tabs mit Code unter der waybar auf jedem Monitor, Klick/Mittelklick, Super+f: `s f ` + Enter wechselt, `a s d` + Enter fokussiert, `m a f` + Enter verschiebt mit Fokus am Platz, rechts steht was Enter taete, falsche Taste wackelt rot, `#all` Baum, `#split a,s` geteilter Tab mit Unterstreichung, `#reset`, `#c` + Tab ergaenzt/blaettert, Claude-Fenster als `✳ Claude` mit Status, `#all claude` sucht, Esc zu; `win.py selftest`; `node tests/nav.cjs`), Super+Shift+V, Super+Tab (Bilder da, `/` filtert, Entf schliesst ein Fenster, Enter springt), Super+m (Ticket mit `'` anlegen, H/L schieben, fuenftes In Arbeit je Projekt prallt ab, Detail, Obsidian oeffnen, Drag & Drop), Super+Shift+Tab,
+  Ticket-Board (Quickshell `Tickets.qml`/`TicketCard.qml`/`TicketDetail.qml`/`Chip.qml`: Farben ueber `root` in `shell.qml` inkl. `warn`, `ticket.py` unveraendert), das Agenten-Panel (eww `agents` + Tafel `agents-board`, `.ag-*`), das Journal-Panel (eww `journal`, `.jr-*` + `.ms-*`, `sway/scripts/journal.py`) die Konsole (cool-retro-term, eigenes `profile.json` in den Farben des
+  Themes) und Zellij (`zellij/config.kdl`, Block `themes`, `#zj` in der Befehlsleiste). Nach dem Umbau alle einmal ausprobieren:
+  `notify-send`, Befehlsleiste (Tabs mit Code unter der waybar auf jedem Monitor, Klick/Mittelklick, Super+f: `Sf` + Enter wechselt, `As3` springt sofort, `mAf` verschiebt sofort mit Fokus, rechts steht was Enter taete, falsche Taste wackelt rot, Klick auf anderen Monitor schliesst, `#all` Baum, `#split 1,2` geteilter Tab mit Unterstreichung, `#reset`, `#c` + Tab ergaenzt/blaettert, Claude-Fenster als `✳ Claude` mit Status, `#all claude` sucht, Esc zu; `win.py selftest`; `node tests/nav.cjs`), Super+Shift+V, Super+Tab (Bilder da, `/` filtert, Entf schliesst ein Fenster, Enter springt), Super+m (Ticket mit `'` anlegen, H/L schieben, fuenftes In Arbeit je Projekt prallt ab, Detail, Obsidian oeffnen, Drag & Drop), Super+Shift+Tab,
   Super+Ctrl+m, Super+Ctrl+j (Eintrag im Obsidian-Journal, Esc verwirft), Super+Ctrl+n (Notiz geht in Obsidian auf), Super+c (j/k, Enter springt, Esc zu, Mode wieder `default`), Super+g (Chats live nebeneinander, Spalten voll, nichts laeuft unten raus).
 - Seit HL2-v24: IPv6-Modul aus der Leiste lassen, konstante Workspace-Breiten
   und kurze Farbuebergaenge erhalten.

@@ -194,6 +194,13 @@ bindsym $mod+Right  focus right
 # Monitors). Nicht `focus next`: das springt am Ende auf den Nachbarmonitor.
 bindsym $mod+q      exec ~/.config/eww/scripts/sidebar.py next
 bindsym $mod+Ctrl+q exec ~/.config/eww/scripts/sidebar.py prev
+# Alt+Tab im Kreis nur durch den geteilten Tab (#split) des aktiven Fensters
+bindsym Mod1+Tab       exec ~/.config/eww/scripts/sidebar.py split-next
+bindsym Mod1+Shift+Tab exec ~/.config/eww/scripts/sidebar.py split-prev
+# Mausrad per Tastatur (ydotool, Dienst ydotool.service): scrollt das Fenster
+# unter der Maus, gedrueckt halten = weiter
+bindsym $mod+Mod1+j exec ydotool mousemove -w -- 0 -1
+bindsym $mod+Mod1+k exec ydotool mousemove -w -- 0 1
 # Mausrad kippen (REL_HWHEEL) = dasselbe ohne Taste: rechts naechstes, links
 # voriges. --whole-window: auch ueber Fenstern, horizontales Scrollen per
 # Kippen geht dafuer in Apps nicht mehr.

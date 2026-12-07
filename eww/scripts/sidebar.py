@@ -198,9 +198,17 @@ def step(wins, delta):
     return wins[(i + delta) % len(wins)]["id"]
 
 
-def cycle(delta):
+def same_group(wins):
+    """-> nur die Fenster im geteilten Tab (#split) des fokussierten Fensters;
+    ohne geteilten Tab alle, Alt+Tab wirkt dann wie Super+q."""
+    group = next((w["group"] for w in wins if w["focused"]), None)
+    return wins if group is None else [w for w in wins if w["group"] == group]
+
+
+def cycle(delta, split=False):
     tree = swaymsg("-t", "get_tree")
-    wid = step(visible_windows(tree, {}).get(focused_output(tree), []), delta)
+    wins = visible_windows(tree, {}).get(focused_output(tree), [])
+    wid = step(same_group(wins) if split else wins, delta)
     if wid is not None:
         subprocess.run(["swaymsg", f"[con_id={wid}] focus"], capture_output=True)
 
@@ -272,7 +280,7 @@ def workspace_entries(tree, apps={}, index=None):
 
 
 def apply(action, output, number, con):
-    """Workspace N auf output: hin (go) oder Fenster con dorthin (move, Fokus bleibt)."""
+    """Workspace N auf output: hin (go) oder Fenster con dorthin (move, Fokus geht mit)."""
     if action not in ("go", "move"):
         raise ValueError("apply erwartet go oder move")
     target = next((e for e in workspace_entries(swaymsg("-t", "get_tree"))
@@ -284,6 +292,8 @@ def apply(action, output, number, con):
     commands = [f'workspace {name} output {json.dumps(output)}',
                 f"workspace --no-auto-back-and-forth {name}" if action == "go" else
                 f"[con_id={int(con)}] move container to workspace {name}"]
+    # nur focus zieht die Maus mit (mouse_warping), workspace nicht
+    commands.append(f"focus output {json.dumps(output)}" if action == "go" else f"[con_id={int(con)}] focus")
     for command in commands:
         result = swaymsg(command)
         if not all(item.get("success") for item in result):
@@ -367,6 +377,9 @@ def selftest():
     assert [x["group"] for x in w["DP-7"]] == [None, None, None]  # Container ohne split-Layout
     tree["nodes"][1]["nodes"][1]["nodes"][0].update(id=40, layout="splith")  # nach #split
     assert [x["group"] for x in visible_windows(tree, {})["DP-7"]] == [40, 40, None]
+    g = visible_windows(tree, {})["DP-7"]
+    assert step(same_group(g), 1) == 1  # 2 fokussiert, im Split nur 1 und 2
+    assert same_group(w["DP-7"]) == w["DP-7"]  # ohne Split alle
     assert resolve("gibtsnicht", {}) == ""
     assert focused_output(tree) == "DP-7"
     assert step(w["DP-7"], 1) == 3 and step(w["DP-7"], -1) == 1
@@ -417,13 +430,15 @@ def selftest():
     assert workspace_entries({"nodes": []}) == []
     from unittest.mock import patch
     ok = [{"success": True}]
-    with patch(__name__ + ".swaymsg", side_effect=[solo, ok, ok]) as ipc:
+    with patch(__name__ + ".swaymsg", side_effect=[solo, ok, ok, ok]) as ipc:
         apply("move", "eDP-1", "5", "1")
-        assert ipc.call_args.args == ('[con_id=1] move container to workspace "35:d5"',)
-    with patch(__name__ + ".swaymsg", side_effect=[solo, ok, ok]) as ipc:
+        assert [c.args for c in ipc.call_args_list[2:]] == \
+            [('[con_id=1] move container to workspace "35:d5"',), ('[con_id=1] focus',)]
+    with patch(__name__ + ".swaymsg", side_effect=[solo, ok, ok, ok]) as ipc:
         apply("go", "eDP-1", "10", "0")
         assert [c.args for c in ipc.call_args_list[1:]] == \
-            [('workspace "40:d10" output "eDP-1"',), ('workspace --no-auto-back-and-forth "40:d10"',)]
+            [('workspace "40:d10" output "eDP-1"',), ('workspace --no-auto-back-and-forth "40:d10"',),
+             ('focus output "eDP-1"',)]
     # Ein abgezogener Monitor und ein Sway-Fehler brechen ab.
     for replies, error in [([{"nodes": []}], ValueError),
                            ([solo, [{"success": False, "error": "test"}]], RuntimeError)]:
@@ -446,5 +461,6 @@ if __name__ == "__main__":
             sys.exit(str(error))
         sys.exit(0)
     {"watch": watch, "next": lambda: cycle(1), "prev": lambda: cycle(-1),
+     "split-next": lambda: cycle(1, True), "split-prev": lambda: cycle(-1, True),
      "nudge": lambda: nudge(sys.argv[2], sys.argv[3]),
      "selftest": selftest}[sys.argv[1]]()

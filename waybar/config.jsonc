@@ -175,6 +175,7 @@
 
   // ── rechts ─────────────────────────────────────────────────────────────────
   "idle_inhibitor": {
+    "start-activated": true,
     "format": "{icon}",
     "format-icons": { "activated": "\uf06e", "deactivated": "\uf070" },
     "tooltip-format-activated": "Bildschirm bleibt an",

@@ -1,18 +1,18 @@
 #!/usr/bin/python3
 """Fenster-Befehle der Befehlsleiste (quickshell/CommandBar.qml, commands.json).
 
-win.py split [a,s,… [> ziel]]   Fenster nebeneinander als ein geteilter Tab
+win.py split [1,2,… [> ziel]]   Fenster nebeneinander als ein geteilter Tab
                                 (ohne Liste: alle; ab 4 Fenstern zwei Reihen),
                                 mit > ziel auf diesen Workspace (Fokus geht mit)
 win.py reset                    alle Teilungen im Workspace aufloesen (Tabs)
-win.py close a,s,…              diese Fenster schliessen
-win.py only a                   alle ausser a schliessen
-win.py full [a]                 Vollbild an/aus (ohne Code: aktives Fenster)
+win.py close 1,2,…              diese Fenster schliessen
+win.py only 1                   alle ausser 1 schliessen
+win.py full [1]                 Vollbild an/aus (ohne Code: aktives Fenster)
 win.py open name [> ziel]       App (Desktop-Eintrag) starten, mit Ziel dort
 win.py selftest
 
-Codes = Codes der Tabs (a s d … aa), Liste mit Komma. Ziel = [Bildschirm] Workspace
-wie in der Leiste, ohne Fenstercode: a j = A7, f = Workspace 4 hier.
+Codes = Codes der Tabs (1 … 9, 0, 11 …), Liste mit Komma. Ziel = [Bildschirm] [Workspace]
+wie in der Leiste, ohne Fenstercode: Aj = A7, f = Workspace 4 hier, A = sichtbarer von A.
 Stand kommt von der Leiste als BAR_CONTEXT (JSON: here, con, tabs, grid), also
 genau das, was beim Tippen zu sehen war. Ausgabe = Meldung fuer die Leiste.
 """
@@ -36,14 +36,14 @@ class Fail(Exception):
 
 
 def split_args(args):
-    """["a,s", ">", "a", "j"] -> ("a,s", "a j"); auch "a,s>a j" oder ohne Ziel."""
+    """["1,2", ">", "Aj"] -> ("1,2", "Aj"); auch "1,2>Aj" oder ohne Ziel."""
     text = " ".join(args)
     head, _, target = text.partition(">")
     return head.strip(), target.strip()
 
 
 def ids(ctx, codes):
-    """'a, s,d' -> [con_id …] in Reihenfolge der Tabs der Eingabe."""
+    """'1, 2,3' -> [con_id …] in Reihenfolge der Eingabe."""
     tabs = {t["code"]: t["id"] for t in ctx["tabs"]}
     out = []
     for c in filter(None, re.split(r"[\s,]+", codes)):
@@ -54,15 +54,14 @@ def ids(ctx, codes):
 
 
 def target(ctx, text):
-    """'a j' -> Feld aus grid ({name, output, …}). ponytail: Teilmenge der
-    Grammatik aus nav.js (immer mit Workspace: parse() verschluckt leere Teile),
-    node gibt es im sway-PATH nicht."""
-    m = re.fullmatch(r"(?:([asd]) )?([" + KEYS + r"])", " ".join(text.split()))
-    if not m:
-        raise Fail(f"Ziel {text!r} versteht nur [a|s|d] a…ö, z. B. a j = A7")
-    screen = m[1] or ctx["here"]
+    """'Aj' -> Feld aus grid ({name, output, …}). ponytail: Teilmenge der
+    Grammatik aus nav.js, node gibt es im sway-PATH nicht."""
+    m = re.fullmatch(r"([ASD]?)([" + KEYS + r"]?)", text.strip())
+    if not m or not text.strip():
+        raise Fail(f"Ziel {text!r} versteht nur [A|S|D][a…ö], z. B. Aj = A7")
+    screen = m[1].lower() or ctx["here"]
     cell = next((c for c in ctx["grid"] if c["letter"] == screen and
-                 c["number"] == KEYS.index(m[2]) + 1), None)
+                 (c["number"] == KEYS.index(m[2]) + 1 if m[2] else c["visible"])), None)
     if not cell:
         raise Fail(f"Bildschirm {screen.upper()} gibt es gerade nicht")
     return cell
@@ -184,7 +183,7 @@ def main(cmd, args):
     if cmd in ("close", "only"):
         ws = ids(ctx, head)
         if not ws:
-            raise Fail(f"{cmd} braucht Codes, z. B. #{cmd} a,s")
+            raise Fail(f"{cmd} braucht Codes, z. B. #{cmd} 1,2")
         if cmd == "only":
             ws = [t["id"] for t in ctx["tabs"] if t["id"] not in ws]
         if ws:
@@ -209,18 +208,19 @@ def selftest():
     grid = [{"letter": l, "number": n, "name": f"{b + n}:{l}{n}", "output": o, "visible": n == v}
             for l, b, o, v in [("a", 10, "HDMI-A-1", 2), ("d", 30, "eDP-1", 1)] for n in range(1, 11)]
     ctx = {"here": "d", "con": 7, "grid": grid,
-           "tabs": [{"code": c, "id": i} for c, i in [("a", 5), ("s", 6), ("d", 7), ("f", 8), ("aa", 9)]]}
-    assert split_args(["a,s", ">", "a", "j"]) == ("a,s", "a j")
-    assert split_args(["a,s>a", "j"]) == ("a,s", "a j") and split_args([]) == ("", "")
-    assert ids(ctx, "a, s,aa") == [5, 6, 9] and ids(ctx, "") == []
-    for bad in ["x", "a,ss"]:
+           "tabs": [{"code": c, "id": i} for c, i in [("1", 5), ("2", 6), ("3", 7), ("4", 8), ("11", 9)]]}
+    assert split_args(["1,2", ">", "Aj"]) == ("1,2", "Aj")
+    assert split_args(["1,2>Aj"]) == ("1,2", "Aj") and split_args([]) == ("", "")
+    assert ids(ctx, "1, 2,11") == [5, 6, 9] and ids(ctx, "") == []
+    for bad in ["x", "1,22"]:
         try:
             ids(ctx, bad); raise AssertionError(bad)
         except Fail:
             pass
-    assert target(ctx, "a j")["name"] == "17:a7"
+    assert target(ctx, "Aj")["name"] == "17:a7"
     assert target(ctx, "f")["name"] == "34:d4"    # ohne Bildschirm: hier
-    for bad in ["", "a j a", "x", "s f", "aj"]:    # s gibt es im Test nicht
+    assert target(ctx, "A")["name"] == "12:a2"    # nur Bildschirm: sichtbarer dort
+    for bad in ["", "Aja", "x", "Sf", "a j", "aj"]:    # S gibt es im Test nicht
         try:
             target(ctx, bad); raise AssertionError(bad)
         except Fail:
@@ -238,7 +238,7 @@ def selftest():
     assert four.count("split horizontal") == 2 and four.count("split vertical") == 1
     assert four.index("split vertical") > four.index("[con_id=8] move container to mark _wsplit")
     assert four[-3] == "move container to mark _wsplit"
-    far = plan_split([5, 6], home, target(ctx, "a j"))
+    far = plan_split([5, 6], home, target(ctx, "Aj"))
     assert far[0] == 'workspace "17:a7" output "HDMI-A-1"' and "99:umbau" not in " ".join(far)
     try:
         plan_split([5], home); raise AssertionError("ein Fenster")
@@ -249,7 +249,7 @@ def selftest():
                           "[con_id=5] mark --replace _wsplit", "[con_id=6] move container to mark _wsplit"]
     assert reset[-3:] == ["[con_id=5] focus", "layout tabbed", "[con_id=6] focus"]
     assert plan_reset([5, 6], home, 99)[-1] == "[con_id=5] focus"
-    assert plan_open(("firefox_firefox", "Firefox"), target(ctx, "a j")) == [
+    assert plan_open(("firefox_firefox", "Firefox"), target(ctx, "Aj")) == [
         'workspace "17:a7" output "HDMI-A-1"', 'workspace --no-auto-back-and-forth "17:a7"',
         "exec gtk-launch firefox_firefox"]
     try:

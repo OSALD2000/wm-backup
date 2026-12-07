@@ -32,6 +32,7 @@ Aenderungen an `theme.sh` immer in beiden Kopien nachziehen.
 | `alacritty/` | `~/.config/alacritty/` | Terminal. `alacritty.toml` importiert die Farbdatei (`hl2.toml`, `nord.toml`), `lambda.txt` = Begruessung |
 | `cool-retro-term/` | `~/.config/cool-retro-term/` | Look der Konsole: `profile.json` (Farben, CRT-Effekte, Schrift), traegt `console.py` vor jedem Start ein |
 | `quickshell/` | `~/.config/quickshell/` | `shell.qml` = Farben + Stand aus `sidebar.json`. Befehlsleiste unter der waybar (`CommandBar.qml`, je Monitor: Tabs links, Kommandozeile rechts, Super+f) mit Decodierung `nav.js` und Befehlen in `commands/` (`commands.json` + Skripte). Ausserdem das Ticket-Board Super+m (`Tickets.qml` + `TicketCard.qml`, `TicketDetail.qml`, gemeinsamer Knopf `Chip.qml`) und das Vorschau-Raster Super+Tab (`Overview.qml`). Binary `~/.local/bin/quickshell` selbst gebaut (siehe Stolperfallen) |
+| `zellij/` | `~/.config/zellij/` | Terminal-Multiplexer: `config.kdl` = Tasten-Preset Unlock-First (alles gesperrt bis Ctrl+g, so bleiben fzf-/Claude-Tasten frei) + Farben (`themes`). Sessions per `#zj` aus der Befehlsleiste. Binary `~/.local/bin/zellij` (GitHub-Release, musl) |
 | `wallpaper.jpg` | `~/Private/wallpaper.jpg` | von `output * bg` in der sway-Config benutzt |
 | `browser/chrome-hl2-theme/` | `~/.config/chrome-hl2-theme/` | entpacktes Chrome-Theme (in Chrome ueber "Entpackte Erweiterung laden") |
 | `browser/firefox/*.css` | `~/snap/firefox/common/.mozilla/firefox/h5d4ltr7.default/chrome/` | Firefox (Snap) userChrome/userContent |
@@ -42,8 +43,9 @@ Die Zuordnung steht einmalig in `map()` in
 nur dort eintragen.
 
 Nicht im Repo, gehoert aber zum Setup: `~/.config/environment.d/50-wayland.conf`
-(Wayland-Variablen), `~/.local/bin/shot-wl` (Screenshots), Pakete `tesseract-ocr` +
-`tesseract-ocr-deu` (OCR auf Super+Print),
+(Wayland-Variablen), `/etc/sysctl.d/90-inotify.conf` (`fs.inotify.max_user_watches=524288`: VS Code + IntelliJ brauchen ueber 45000, sonst verliert Quickshell seine Datei-Watches und die Befehlsleiste friert ein), `~/.local/bin/shot-wl` (Screenshots), Pakete `tesseract-ocr` +
+`tesseract-ocr-deu` (OCR auf Super+Print), Paket `ydotool` mit Dienst
+`systemctl --user enable --now ydotool` (Scrollen per Super+Alt+j/k; `/dev/uinput` per ACL fuer osa),
 `~/Private/obsidian-vault/` (Obsidian-Vault fuer Trading-Journal, Schnellnotiz und Tickets (`Tickets/<PROJEKT>/`); bis HL2-v28 `~/Documents/Obsidian Vault`),
 `~/Private/shell_scripts/` (Lautstaerke-OSD), `~/.local/bin/ticket` (Symlink auf `sway/scripts/ticket.py`), Hinweiszeilen zu `ticket` in `~/.claude/CLAUDE.md` und `~/.codex/AGENTS.md`, `~/.config/rofi/themes/` und
 `~/.config/alacritty/themes/` (fremde Themes, per `.gitignore` draussen),
@@ -110,14 +112,15 @@ ein neuer Tag (`HL2-v2`). Alle Themes liegen linear auf `master`, Commits heisse
 | `HL2-v38` | wie v37, Tab / Shift+Tab ergaenzt Befehlsnamen in der Befehlsleiste. |
 | `HL2-v39` | wie v38, Claude-/Codex-Sessions in der Befehlsleiste als `✳ Claude` / `◎ Codex` mit Session-Titel und Status (aus `agents.json`), `#all text` sucht im Baum. |
 | `HL2-v40` | wie v39, Caps Lock ist zweite Super-Taste statt Escape (`xkb_options caps:super`). |
-| `HL2-v41` | wie v40, Befehlsleiste ohne `b`/`w`: `[m] [Bildschirm] [Workspace] Fenster` mit Leerzeichen, von rechts gelesen, Ausfuehren mit Enter (`a s aa`, `f `, `m a f`); Ziele `> a j`. **Aktueller Standard** fuer neue Themes |
+| `HL2-v41` | wie v40, Befehlsleiste ohne `b`/`w`: `[m] [Bildschirm] [Workspace] Fenster` mit Leerzeichen, von rechts gelesen, Ausfuehren mit Enter (`a s aa`, `f `, `m a f`); Ziele `> a j`. |
+| `HL2-v42` | wie v41, Befehlsleiste mit eigenen Tasten je Ebene, ohne Leerzeichen: Bildschirm `A`/`S`/`D`, Workspace `a`…`ö`, Fenster Ziffern (`3`, `f3`, `As11`, `mAf`), Eindeutiges sofort ohne Enter, beim Verschieben geht der Fokus mit; Overlays (Leiste, Vorschau, Tickets) schliessen bei Fokuswechsel auf einen anderen Monitor; Alt+Tab im geteilten Tab, Scrollen per Super+Alt+j/k, `#suspend`, waybar-Idle-Inhibitor startet aktiv (Bildschirm bleibt an). **Aktueller Standard** fuer neue Themes |
 
 Welcher Tag gerade live ist: `theme.sh current` (steht in
 `~/.local/state/wm-theme`; ohne die Datei gilt der Tag auf HEAD).
 
 ## Standard-Bedienung (gilt fuer jedes neue Theme)
 
-Seit `HL2-v4` ist die Bedienung fest, ergaenzt in `HL2-v5` bis `HL2-v41` (Vorschau,
+Seit `HL2-v4` ist die Bedienung fest, ergaenzt in `HL2-v5` bis `HL2-v42` (Vorschau,
 Zwischenablage, Konsole, Pickup-Popups, Workspace-Nummern und Fensterzahl in waybar,
 Ticket-Board, Navigator, Befehlsleiste). Alles in dieser Liste gilt fuer
 **jedes** neue Theme, nicht nur fuer HL2: es aendert nur den **Look**
@@ -146,7 +149,10 @@ Wer davon abweicht, fragt vorher.
   `Super+j` / `Super+k` = Fokus auf den Bildschirm links / rechts (`focus output`,
   ohne Umlauf); Fokus innerhalb des Monitors per `Super+l/ö` und Pfeile.
   `Super+q` / `Super+Ctrl+q` = naechstes / voriges Fenster der Tabs,
-  bleibt auf dem Monitor. Dasselbe per Mausrad kippen (ohne Taste, `button7` =
+  bleibt auf dem Monitor. `Alt+Tab` / `Alt+Shift+Tab` = dasselbe nur im geteilten
+  Tab (`#split`) des aktiven Fensters (`sidebar.py split-next|split-prev`), ohne
+  geteilten Tab wie `Super+q`. `Super+Alt+j` / `Super+Alt+k` = Mausrad runter / hoch
+  (Fenster unter der Maus, `ydotool mousemove -w`, halten = weiter). Dasselbe wie `Super+q` per Mausrad kippen (ohne Taste, `button7` =
   rechts = naechstes, `button6` = links = voriges, `--whole-window`, nur `--input-device=$tiltmouse` = Funkmaus, sonst loest seitliches Touchpad-Wischen es aus).
   Kippen mit Super ist nicht belegt. `Super+Ctrl+f` = Vollbild. `Super+Shift+z` = Hilfe.
   `Super+Tab` = alle Fenster aller Monitore als Vorschau-Raster (Quickshell; Bild =
@@ -169,22 +175,26 @@ Wer davon abweicht, fragt vorher.
   exklusivem Tastaturfokus genau ueber dem Eingabefeld (eine Leiste auf `bottom`
   bekommt unter sway keinen Fokus; die Leiste selbst wechselt die Ebene nie, sonst
   rutscht sie ueber die waybar). Esc, Klick daneben oder ein ausgefuehrter Befehl
-  geben den Fokus zurueck. Eingabe `[m] [Bildschirm] [Workspace] Fenster`, Teile
-  durch **ein Leerzeichen** getrennt, **von rechts gelesen**: letzter Teil = Fenster,
-  davor Workspace (`a s d f g h j k l ö` = 1-10), davor Bildschirm (`a`/`s`/`d`).
-  Endet die Eingabe auf Leerzeichen, ist kein Fenster gemeint; ein leerer Teil (zwei
-  Leerzeichen) = der aktuelle Bildschirm / sichtbare Workspace. Ausgefuehrt wird
-  **erst mit Enter** (bis HL2-v40 `b`/`w` davor und sofort): ein Buchstabe kann bis
-  zum naechsten Leerzeichen Fenster, Workspace oder Bildschirm sein. Fenstercodes
-  `a`…`ö` = 1-10, `aa` = 11, `as` = 12 … `aö` = 20, `sa` = 21 (gleich, auch wenn
-  Fenster dazukommen); Enter nimmt genau den getippten Code. `m` vorne = das beim
-  Oeffnen aktive Fenster verschieben (Fokus bleibt), ohne Fensterteil, Leerzeichen
-  am Ende egal. Backspace = ein Zeichen zurueck, Taste, die nicht passen kann (vierter
-  Teil, `f` als Bildschirm, `aa` als Workspace, Code ohne Fenster) = Eingabefeld
-  wackelt rot. Rechts im Feld steht, was Enter taete (`nav.js` `label()`).
-  Beispiele: `d` = Fenster 3 hier; `f ` = Workspace 4 hier; `f d` = dort Fenster 3;
-  `a s aa` = A2, Fenster 11; `s  ` = Fokus auf Bildschirm S; `m a f` = aktives
-  Fenster nach A4; `m a  ` = auf den sichtbaren Workspace von A. Beim Tippen
+  geben den Fokus zurueck; wechselt der Fokus auf einen anderen Monitor (Klick dort,
+  Super+j/k), geht die Kommandozeile zu, sonst hielte sie alle Tasten fest (gilt
+  genauso fuer Vorschau-Raster und Ticket-Board). Eingabe
+  `[m] [Bildschirm] [Workspace] [Fenster]` **ohne Leerzeichen**, von links gelesen,
+  jede Ebene mit eigenen Tasten (seit HL2-v42; bis HL2-v41 alles `a…ö` mit
+  Leerzeichen, von rechts): **Bildschirm** = Grossbuchstabe `A`/`S`/`D`,
+  **Workspace** = Kleinbuchstabe `a s d f g h j k l ö` = 1-10, **Fenster** = Ziffern
+  `1`…`9`, `0` = 10, ab 11 zweistellig `11`, `12` … (gleich, auch wenn Fenster
+  dazukommen). Fehlt Bildschirm/Workspace, gilt der aktuelle Bildschirm / sichtbare
+  Workspace. **Eindeutiges fuehrt sofort aus** (`nav.js` `now()`): ein Fenstercode,
+  dem kein laengerer folgen kann, und `m` mit Workspace; sonst Enter (Workspace oder
+  Bildschirm allein, `mA`, `1` bei 11+ Fenstern). `m` vorne = das beim Oeffnen aktive
+  Fenster verschieben, **der Fokus geht mit** (`sidebar.py workspaces apply move`
+  fokussiert es danach). Backspace = ein Zeichen zurueck, Taste, die nicht passen
+  kann (falsche Reihenfolge, Bildschirm, den es nicht gibt, Code ohne Fenster) =
+  Eingabefeld wackelt rot. Rechts im Feld steht, was Enter taete (`nav.js` `label()`).
+  Beispiele: `3` = Fenster 3 hier; `f` + Enter = Workspace 4 hier; `f3` = dort
+  Fenster 3; `As11` = A2, Fenster 11; `A3` = sichtbarer Workspace von A, Fenster 3;
+  `S` + Enter = Fokus auf Bildschirm S; `mAf` = aktives Fenster nach A4; `mf` = auf
+  Workspace 4 hier; `mA` + Enter = auf den sichtbaren Workspace von A. Beim Tippen
   leuchten die passenden Tabs; geht es um einen anderen Bildschirm/Workspace, klappt
   unter dem Eingabefeld die Fensterliste dort mit Code auf (Zeilen anklickbar).
   **Befehle** `#wort arg …` mit Enter (nur am Leerzeichen getrennt, `#` ohne Shift auf
@@ -193,8 +203,8 @@ Wer davon abweicht, fragt vorher.
   ein Treffer = ganzer Name + Leerzeichen, mehrere = gemeinsamer Anfang, danach
   blaettern Tab / Shift+Tab durch die Treffer (Zeile leuchtet), kein Treffer =
   rot wackeln; Argumente werden (noch) nicht ergaenzt. Codes in Befehlen = Codes der Tabs (Liste mit Komma),
-  Ziel mit `>` + `[Bildschirm] Workspace` ohne Fenstercode (`a j` = A7, `f` = Workspace 4 hier;
-  nur Bildschirm geht hier nicht, die Argumente verlieren leere Teile):
+  Ziel mit `>` + `[Bildschirm][Workspace]` ohne Fenstercode (`Aj` = A7, `f` = Workspace 4 hier,
+  `A` = sichtbarer Workspace von A):
   `#all` = Baum Bildschirm -> Workspace -> App mit dem kuerzesten Befehl je App
   (`nav.js` `route()`), direkt daraus tippen, Enter/Esc klappt zu. `#all text` =
   **Suche**: nur Fenster, deren App, Titel, Werkzeug, Session-Titel, Verzeichnis oder
@@ -206,18 +216,25 @@ Wer davon abweicht, fragt vorher.
   bereit), `look()` in `CommandBar.qml`. Endet die Session, wird es wieder die App.
   Keine Hooks noetig (Codex hat keine Start/Stop-Hooks).
   `#split` = alle Fenster nebeneinander als ein geteilter Tab (ab 4 zwei Reihen),
-  `#split a,s` = nur diese als geteilter Tab, der Rest bleibt Vollbild-Tabs,
-  `#split a,s > a j` = dasselbe dort (Fokus geht mit; Paar rutscht ans Ende der
+  `#split 1,2` = nur diese als geteilter Tab, der Rest bleibt Vollbild-Tabs,
+  `#split 1,2 > Aj` = dasselbe dort (Fokus geht mit; Paar rutscht ans Ende der
   Tabs), `#reset` = alle Teilungen aufloesen, wieder Tabs. Geteilte Tabs haben in
   der Leiste eine gemeinsame Unterstreichung (`group` in `sidebar.json`).
-  `#close a,s` / `#only a` / `#clear` = diese / alle ausser / alle Fenster im
+  `#close 1,2` / `#only 1` / `#clear` = diese / alle ausser / alle Fenster im
   Workspace schliessen (sway `kill`, Apps mit ungespeicherten Aenderungen fragen
-  selbst). `#full [a]` = Vollbild an/aus. `#back` = voriger Workspace
+  selbst). `#full [1]` = Vollbild an/aus. `#back` = voriger Workspace
   (`back_and_forth`, auch ueber Bildschirme). `#open name [> ziel]` = App aus den
   Desktop-Eintraegen starten (Kennung oder Name, genau vor Anfang vor enthalten,
   `gtk-launch`), mit Ziel dort. `#park name` / `#unpark [name]` = `park.py`,
   `#note Titel #tag` = `note.py`, `#ticket PROJ: Titel #label !prio` = Ticket in
-  ToDo (`ticket.py quick todo`).
+  ToDo (`ticket.py quick todo`), `#suspend N` = in N Minuten
+  schlafen (`commands/suspend.sh`, systemd-Timer `suspend-timer`, ohne N = abbrechen),
+  `#zj name [tab]` = Zellij-Session (`commands/zj.py`): ihr Fenster fokussieren (sway-Titel
+  `name | …`, also auch von Hand gestartete), sonst in neuem Alacritty anhaengen/anlegen
+  (Ordner per `zoxide query name`, sonst ~); `tab` = Nummer oder Name des Zellij-Tabs,
+  unbekannter Tab = rote Meldung; `#zj` allein = Auswahl per `ask.sh`. Innerhalb der Session
+  gelten die Zellij-Tasten (Ctrl+g, dann z. B. `t` Tab-Mode). Agenten in Zellij erkennt
+  `agents.py` (noch) nicht: die Shell haengt am Zellij-Server, nicht am Fenster.
   **Neuer Befehl** = Eintrag in `commands/commands.json` + Skript, keine
   QML-Aenderung: `{"name": {"help": "...", "exec": ["skript", ...]}}`; `exec[0]` =
   Datei in `commands/`, `~/…` oder absoluter Pfad, ausfuehrbar, beliebige Sprache
@@ -414,7 +431,8 @@ waybar `style.css`, den Popup-Block in `swaync/style.css` und die
 `-theme-str`-Teile in `clip.sh` und `ask.sh` (die rofi-Theme-Datei liefert den Rest); in
 `eww.scss` auch die Bloecke `.ms-*` (nur noch vom Journal-Panel benutzt), `.jr-*` (Journal) und `.ag-*` (Agenten). In `style.css` muss `button.visible` dieselbe
 Hervorhebung bekommen wie `button.focused`; `#custom-market` (Klassen `active`/`idle`/`closed`) und `#custom-agents` (Klassen `busy`/`idle`/`new`/`none`) umfaerben; `cool-retro-term/profile.json` mit den Farben
-des Themes neu einstellen (`fontColor`, `backgroundColor`, Effekte).
+des Themes neu einstellen (`fontColor`, `backgroundColor`, Effekte); in `zellij/config.kdl` den Block
+`themes` (RGB-Werte) auf die Farben des Themes setzen.
 
 **Allgemeine Aenderungen** (Bedienung, Bausteine, Verhalten, nicht nur Farben)
 gelten ab dann fuer jedes Theme: hier unter Standard-Bedienung eintragen, im

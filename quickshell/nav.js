@@ -2,52 +2,46 @@
 // ohne Quickshell, geteilt von CommandBar.qml, tests/nav.cjs und tools/nav-trainer.html
 // (deshalb ohne .pragma und ohne export: laeuft in QML, node und Browser).
 //
-// Grammatik: [m] [Bildschirm] [Workspace] Fenster, Teile durch ein Leerzeichen
-//   getrennt, von rechts gelesen: letzter Teil = Fenster, davor Workspace, davor
-//   Bildschirm. Endet die Eingabe auf Leerzeichen, ist kein Fenster gemeint.
-//   Leerer Teil (zwei Leerzeichen) = der aktuelle Bildschirm / sichtbare Workspace.
-//   Bildschirm a s d (links, Mitte, Laptop), Workspace a s d f g h j k l ö = 1-10.
-//   Fenster 1-10 = a…ö, 11 = aa, 12 = as … 20 = aö, 21 = sa … (Codes bleiben
-//   gleich, wenn Fenster dazukommen). Erst Enter fuehrt aus, vorher ist offen,
-//   was ein Buchstabe meint (d = Fenster 3, "d " = Workspace 3, "d f " = D4).
-//   m vorne = das aktive Fenster verschieben, dann gibt es keinen Fensterteil
-//   ("m a f" = "m a f " = nach A4, "m a  " = auf den sichtbaren von A).
+// Grammatik: [m] [Bildschirm] [Workspace] [Fenster] ohne Leerzeichen, von links
+//   gelesen, jede Ebene hat eigene Tasten: Bildschirm = Grossbuchstabe A S D
+//   (links, Mitte, Laptop), Workspace = a s d f g h j k l ö (1-10), Fenster =
+//   Ziffern 1-9, 0 = 10, ab 11 zweistellig (11, 12 …, Codes bleiben gleich,
+//   wenn Fenster dazukommen). Fehlt Bildschirm/Workspace, gilt der aktuelle
+//   Bildschirm / sichtbare Workspace. m vorne = das aktive Fenster verschieben
+//   (ohne Fenster): "mAf" = nach A4, "mA" = auf den sichtbaren von A, "mf" = 4 hier.
+//   Eindeutiges fuehrt sofort aus (now()): ein Fenstercode ohne laengeren
+//   ("3", "f3", "Sf3") und m mit Workspace ("mf", "mAf"); sonst Enter ("f", "S", "mA").
 // "#wort arg …" = Befehl aus commands/commands.json, erst mit Enter (cmd/parse).
 
 var KEYS = "asdfghjklö"
 
-// Code fuer Fenster i (ab 0)
+// Code fuer Fenster i (ab 0): 1-9, 0, 11, 12 …
 function code(i) {
-    return i < 10 ? KEYS[i] : KEYS[Math.floor(i / 10) - 1] + KEYS[i % 10]
+    return i === 9 ? "0" : String(i + 1)
 }
 
 // ctx = { screens: vorhandene Kuerzel, z. B. "asd", here: Kuerzel des
 // fokussierten Bildschirms, wins(screen, ws): Fensterliste, ws 0 = sichtbarer }
 // -> { cmd (Text nach "#", sonst null), move, screen ("" = here), ws (1-10, 0 = sichtbarer),
 //      code (getippter Fenstercode), match (Index des Fensters mit genau diesem
-//      Code, sonst -1), error (Eingabe passt nicht) }
+//      Code, sonst -1), longer (es gibt laengere Codes), error (Eingabe passt nicht) }
 function decode(typed, ctx) {
-    var r = { cmd: null, move: false, screen: "", ws: 0, code: "", match: -1, error: false }
+    var r = { cmd: null, move: false, screen: "", ws: 0, code: "", match: -1, longer: false, error: false }
     if (typed[0] === "#") { r.cmd = typed.slice(1); return r }
-    var t = typed
-    if (t[0] === "m") { r.move = true; t = t.slice(t[1] === " " ? 2 : 1) }
-    var p = t.split(" ")
-    if (r.move && p[p.length - 1] !== "") p.push("")
-    if (p.length > 3) return fail(r)
-    var w = p.pop(), x = p.length ? p.pop() : "", s = p.length ? p.pop() : ""
-    if (s && (s.length > 1 || ctx.screens.indexOf(s) < 0)) return fail(r)
-    if (x && (x.length > 1 || KEYS.indexOf(x) < 0)) return fail(r)
-    r.screen = s; r.ws = x ? KEYS.indexOf(x) + 1 : 0
-    if (!w) return r
-    for (var i = 0; i < w.length; i++) if (KEYS.indexOf(w[i]) < 0) return fail(r)
-    r.code = w
-    var n = ctx.wins(s || ctx.here, r.ws).length, longer = false
+    var m = /^(m?)([A-Z]?)([a-zö]?)([0-9]*)$/.exec(typed)
+    if (!m) return fail(r)
+    var s = m[2].toLowerCase()
+    if (s && ctx.screens.indexOf(s) < 0) return fail(r)
+    if (m[3] && KEYS.indexOf(m[3]) < 0) return fail(r)
+    r.move = !!m[1]; r.screen = s; r.ws = m[3] ? KEYS.indexOf(m[3]) + 1 : 0; r.code = m[4]
+    if (!r.code) return r
+    if (r.move) return fail(r)
+    var n = ctx.wins(s || ctx.here, r.ws).length
     for (var k = 0; k < n; k++) {
-        if (code(k) === w) r.match = k
-        else if (code(k).indexOf(w) === 0) longer = true
+        if (code(k) === r.code) r.match = k
+        else if (code(k).indexOf(r.code) === 0) r.longer = true
     }
-    // passt kein Fenster, kann ein einzelner Buchstabe noch Workspace/Bildschirm werden
-    if (r.match < 0 && !longer && !(w.length === 1 && !s)) return fail(r)
+    if (r.match < 0 && !r.longer) return fail(r)
     return r
 }
 
@@ -63,11 +57,16 @@ function fail(r) {
 function enter(r) {
     if (r.cmd !== null) return r.cmd.trim() ? "cmd" : "close"
     if (r.error) return ""
-    if (r.code) return r.match >= 0 && !r.move ? "win" : ""
+    if (r.code) return r.match >= 0 ? "win" : ""
     if (r.move) return r.screen || r.ws ? "move" : "close"
     if (r.ws) return "go"
     if (r.screen) return "output"
     return "close"
+}
+
+// Sofort ausfuehren, ohne auf Enter zu warten: es kann nichts mehr folgen
+function now(r) {
+    return !r.error && r.cmd === null && (r.match >= 0 && !r.longer || r.move && r.ws > 0)
 }
 
 // Was Enter gerade taete, fuer den Hinweis rechts im Eingabefeld
@@ -80,11 +79,6 @@ function label(r) {
     return ""
 }
 
-// Backspace: ein Zeichen zurueck, "m " samt Leerzeichen
-function back(typed) {
-    return typed === "m " ? "" : typed.slice(0, -1)
-}
-
 // "#wort a b" (ohne "#") -> { name, args }; nur am Leerzeichen getrennt
 function parse(cmd) {
     var w = cmd.trim().split(/\s+/)
@@ -92,10 +86,9 @@ function parse(cmd) {
 }
 
 // Kuerzester Befehl zu Fenster i auf Bildschirm s, Workspace w, von here aus;
-// visible = sichtbarer Workspace von s. Andere Bildschirme immer mit Workspace,
-// gleich lang wie der leere Teil, aber lesbar.
+// visible = sichtbarer Workspace von s
 function route(s, w, i, here, visible) {
-    return (s !== here ? s + " " + KEYS[w - 1] + " " : w !== visible ? KEYS[w - 1] + " " : "") + code(i)
+    return (s !== here ? s.toUpperCase() : "") + (w !== visible ? KEYS[w - 1] : "") + code(i)
 }
 
 // Tab-Ergaenzung fuer Befehlsnamen: prefix (ohne "#") -> { text, hits } oder null
