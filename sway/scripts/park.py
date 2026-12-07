@@ -2,7 +2,7 @@
 """Session parken (Super+Ctrl+p) / zurueckholen (Super+Ctrl+Shift+p).
 
 park.py save [NAME]     Name (sonst per ask.sh), alle Fenster aller Monitore
-                        (ohne Scratchpad) merken und auf 36:d6 schieben.
+                        (ohne Scratchpad) merken und auf Workspace 4 schieben.
 park.py restore [NAME]  Session (sonst per ask.sh-Liste) waehlen, jedes noch
                         offene Fenster zurueck auf seinen alten Workspace; die
                         Session ist danach weg. NAME = #park / #unpark der
@@ -17,7 +17,7 @@ import os
 import subprocess
 import sys
 
-PARK = "36:d6"
+PARK = "4"  # Workspace "frei" (Startbildschirm links)
 DB = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "parked.json")
 ASK = os.path.expanduser("~/.config/sway/scripts/ask.sh")
 
@@ -84,7 +84,7 @@ def save(name=None):
     store(db)
     sway([f'[con_id={c}] move container to workspace "{PARK}"' for c in wins]
          + [f"workspace {PARK}"])
-    notify(f"{name}: {len(wins)} Fenster auf d6")
+    notify(f"{name}: {len(wins)} Fenster auf 4")
 
 
 def restore(name=None):
@@ -108,9 +108,9 @@ def selftest():
     ws = lambda n, *k: {"type": "workspace", "name": n, "nodes": list(k)}
     tree = {"type": "root", "nodes": [{"type": "output", "nodes": [
         ws("__i3_scratch", win(1)), ws(PARK, win(2)),
-        ws("31:d1", win(3), {"id": 9, "type": "con", "nodes": [win(4)]}),
-        {**ws("33:d3"), "floating_nodes": [{"id": 5, "type": "floating_con", "nodes": []}]}]}]}
-    assert windows(tree) == {"3": "31:d1", "4": "31:d1", "5": "33:d3"}, windows(tree)
+        ws("1", win(3), {"id": 9, "type": "con", "nodes": [win(4)]}),
+        {**ws("3"), "floating_nodes": [{"id": 5, "type": "floating_con", "nodes": []}]}]}]}
+    assert windows(tree) == {"3": "1", "4": "1", "5": "3"}, windows(tree)
     assert set(windows(tree, ())) == {"1", "2", "3", "4", "5"}
     print("ok")
 

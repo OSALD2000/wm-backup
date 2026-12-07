@@ -83,8 +83,8 @@ tooltip { background: rgba(0, 0, 0, 0.85); color: $bright; border: 1px solid $fg
 .mx-row  { margin: 1px 0; }
 .mx-nr   { min-width: 18px; min-height: 34px; color: $label; font-weight: bold; }
 .mx-area { min-width: 88px; color: $label; }
-.mx-head { min-width: 84px; margin: 0 2px; color: $bright; font-weight: bold; }
-.mx-cell { min-width: 84px; min-height: 30px; margin: 0 2px; padding: 3px 0; background: $box_hi; border: 1px solid $edge; border-radius: 4px; }
+.mx-head { min-width: 130px; margin: 0 2px; color: $bright; font-weight: bold; }
+.mx-cell { min-width: 130px; min-height: 30px; margin: 0 2px; padding: 3px 0; background: $box_hi; border: 1px solid $edge; border-radius: 4px; }
 .mx-cell.set { border-color: rgba(255, 220, 0, 0.50); background: rgba(255, 220, 0, 0.12); }
 .mx-ws   { color: $label; font-size: 10px; }
 .mx-app  { color: $bright; font-weight: bold; }

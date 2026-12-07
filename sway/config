@@ -75,10 +75,6 @@ exec dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DE
 
 # ── Variables ─────────────────────────────────────────────────────────────────
 set $mod Mod4
-set $up l
-set $down k
-set $left j
-set $right semicolon
 set $private_shell /home/osa/Private/shell_scripts
 
 # ── Colors — Nord ─────────────────────────────────────────────────────────────
@@ -166,12 +162,10 @@ bindsym Ctrl+Print  exec --no-startup-id ~/.local/bin/shot-wl clip
 bindsym Shift+Print exec --no-startup-id grim -g "$(slurp)" - | wl-copy
 # OCR: Text aus einem Bereich in die Zwischenablage (tesseract, deu+eng)
 bindsym $mod+Print exec --no-startup-id grim -g "$(slurp)" - | tesseract -l deu+eng - - 2>/dev/null | wl-copy && notify-send OCR "Text in Zwischenablage"
-# Trading-Journal: Screenshot des Monitors + Notiz ins Obsidian-Vault
-# (Trading/journaling/{live-trades,backtesting}/JJJJ/MM/TT/, je Setup eine Datei, siehe scripts/journal.py)
-bindsym $mod+Ctrl+j exec --no-startup-id ~/.config/sway/scripts/journal.py
+# Trading-Journal: #journal in der Befehlsleiste (Super+Ctrl+j schiebt Workspaces)
 # Schnellnotiz: Name eintippen, Notiz aus Vorlage im Vault anlegen + in Obsidian oeffnen
 bindsym $mod+Ctrl+n exec --no-startup-id ~/.config/sway/scripts/note.py
-# Session parken: alle Fenster unter einem Namen auf d6 / zurueck an ihre Plaetze
+# Session parken: alle Fenster unter einem Namen auf Workspace 4 / zurueck an ihre Plaetze
 bindsym $mod+Ctrl+p       exec --no-startup-id ~/.config/sway/scripts/park.py save
 bindsym $mod+Ctrl+Shift+p exec --no-startup-id ~/.config/sway/scripts/park.py restore
 
@@ -181,11 +175,22 @@ bindsym $mod+Return      exec alacritty
 bindsym $mod+Shift+q     kill
 bindsym $mod+d           exec "rofi -config ~/.config/rofi/config-nord.rasi -modi drun,run -show drun"
 
-# j/k = Bildschirm links/rechts (statt Fokus links/unten; dafuer bleiben die Pfeile)
-bindsym $mod+$left  focus output left
-bindsym $mod+$down  focus output right
-bindsym $mod+$up    focus up
-bindsym $mod+$right focus right
+# j/k = Bildschirm links/rechts: Shift nimmt das Fenster mit, Ctrl den ganzen
+# Workspace (der Fokus geht jeweils mit). h/l = Fenster links/rechts.
+bindsym $mod+j       focus output left
+bindsym $mod+k       focus output right
+bindsym $mod+Shift+j move container to output left, focus output left
+bindsym $mod+Shift+k move container to output right, focus output right
+bindsym $mod+Ctrl+j  move workspace to output left
+bindsym $mod+Ctrl+k  move workspace to output right
+# Am Rand des Workspaces an dessen anderes Ende statt auf den Nachbarbildschirm
+focus_wrapping workspace
+bindsym $mod+h      focus left
+bindsym $mod+l      focus right
+# Shift+h/l: in der Tab-Reihenfolge tauschen, am Ende stehen bleiben (move left
+# wuerde das Fenster am Rand auf den Nachbarbildschirm werfen)
+bindsym $mod+Shift+h exec ~/.config/eww/scripts/sidebar.py nudge focused up
+bindsym $mod+Shift+l exec ~/.config/eww/scripts/sidebar.py nudge focused down
 bindsym $mod+Left   focus left
 bindsym $mod+Down   focus down
 bindsym $mod+Up     focus up
@@ -211,16 +216,12 @@ set $tiltmouse 12994:18:HS6209_2.4G_Wireless_Receiver_Mouse
 bindsym --whole-window --input-device=$tiltmouse button7 exec ~/.config/eww/scripts/sidebar.py next
 bindsym --whole-window --input-device=$tiltmouse button6 exec ~/.config/eww/scripts/sidebar.py prev
 
-bindsym $mod+Shift+$left  move left
-bindsym $mod+Shift+$down  move down
-bindsym $mod+Shift+$up    move up
-bindsym $mod+Shift+$right move right
 bindsym $mod+Shift+Left   move left
 bindsym $mod+Shift+Down   move down
 bindsym $mod+Shift+Up     move up
 bindsym $mod+Shift+Right  move right
 
-bindsym $mod+h          split h
+# kein $mod+h (split h): teilen per #split, h ist Fokus links
 bindsym $mod+v          split v
 bindsym $mod+Ctrl+f     fullscreen toggle
 # Neue Workspaces starten tabbed: ein Fenster gross, die Liste links zeigt die
@@ -242,35 +243,38 @@ bindsym $mod+minus       scratchpad show
 bindsym $mod+Shift+Tab exec ~/.config/sway/scripts/console.py
 
 # ── Workspaces ────────────────────────────────────────────────────────────────
-# Jeder Monitor hat eigene 1-10, gleiches Raster ueberall:
-#   1 Terminal  2 Browser  3 Code  4 Code 2  5 Trading  6 frei
-#   7 Tools     8 Todos    9 Chat  10 Medien
-# Kuerzel nach Position, nicht nach Anschluss: a = links, s = mitte, d = Laptop.
-# Name "<nr>:<kuerzel><N>": a = 11-20, s = 21-30, d = 31-40. Die Nummer haelt die
-# Sortierung richtig, ws.sh rechnet daraus den Monitor zurueck.
+# 12 Workspaces, Namen "1" … "12". Jeder entsteht auf seinem Startbildschirm
+# (1-4 links, 5-8 Mitte, 9-12 Laptop) und laesst sich als Ganzes verschieben
+# (Super+Ctrl+j/k, #ws). Wird er leer, loescht sway ihn; beim naechsten Mal
+# entsteht er wieder auf dem Startbildschirm.
+#   1 Terminal  2 Browser  3 Trading     4 frei (Park-Platz)
+#   5 VS Code   6 IntelliJ 7 Browser 2   8 Terminal 2
+#   9 Teams    10 To Do   11 KeePassXC  12 YouTube
+# Codes in der Befehlsleiste (Super+f): a s d f j k l ö, öa ös öd öf.
 
 # Jede Regel zweimal: class/instance greift bei XWayland-Fenstern, app_id bei
 # nativen Wayland-Fenstern (dort ist class immer null).
 # Nachpruefen mit: swaymsg -t get_tree | grep -E '"(app_id|class|instance)"'
-assign [class="jetbrains-idea"]                                      24:s4
-assign [app_id="jetbrains-idea"]                                     24:s4
-assign [class="Code"]                                                23:s3
-assign [app_id="code"]                                               23:s3
-assign [class="KeePassXC"]                                           37:d7
-assign [app_id="org.keepassxc.KeePassXC"]                            37:d7
-assign [instance="crx_pkakhoojapanfmkoegaeonmdcmmcjfll"]             38:d8
-assign [app_id="chrome-pkakhoojapanfmkoegaeonmdcmmcjfll-Profile_1"]  38:d8
-assign [instance="crx_cifhbcnohmdccbgoicgdjpfamggdegmo"]             39:d9
-assign [app_id="chrome-cifhbcnohmdccbgoicgdjpfamggdegmo-Profile_1"]  39:d9
-assign [instance="crx_agimnkijcaahngcdmfeangaknmldooml"]             40:d10
-assign [app_id="chrome-agimnkijcaahngcdmfeangaknmldooml-Profile_1"]  40:d10
+assign [class="Code"]                                                5
+assign [app_id="code"]                                               5
+assign [class="jetbrains-idea"]                                      6
+assign [app_id="jetbrains-idea"]                                     6
+assign [instance="crx_cifhbcnohmdccbgoicgdjpfamggdegmo"]             9
+assign [app_id="chrome-cifhbcnohmdccbgoicgdjpfamggdegmo-Profile_1"]  9
+assign [instance="crx_pkakhoojapanfmkoegaeonmdcmmcjfll"]             10
+assign [app_id="chrome-pkakhoojapanfmkoegaeonmdcmmcjfll-Profile_1"]  10
+assign [class="KeePassXC"]                                           11
+assign [app_id="org.keepassxc.KeePassXC"]                            11
+assign [instance="crx_agimnkijcaahngcdmfeangaknmldooml"]             12
+assign [app_id="chrome-agimnkijcaahngcdmfeangaknmldooml-Profile_1"]  12
 
-# ── Workspace → Output ────────────────────────────────────────────────────────
+# ── Workspace → Startbildschirm ───────────────────────────────────────────────
 # Fallback-Listen: Sway nimmt den ersten *aktiven* Output der Liste und wertet
 # das bei Hotplug selbst neu aus. Deckt jeden Platz ab (links ist HDMI-A-1,
 # DP-8 oder DP-9, je nach Dock) und faellt auf den Laptop zurueck, wenn nichts
 # angesteckt ist. Reihenfolge = scripts/screens.py: extern absteigend, Laptop
-# zuletzt.
+# zuletzt. Nur zur Laufzeit nie `workspace N output X` schicken: das ueberschreibt
+# den Startbildschirm bis zum Reload.
 # Achtung: unter X11 hiess der HDMI-Ausgang HDMI-1, Sway nutzt den
 # DRM-Connector-Namen HDMI-A-1.
 set $mon_l HDMI-A-1 DP-9 DP-8 DP-7 eDP-1
@@ -280,43 +284,21 @@ set $mon_m DP-7 DP-8 DP-9 HDMI-A-1 eDP-1
 # zusaetzlich Teams und YouTube abbekommen.
 set $mon_r eDP-1 HDMI-A-1 DP-9 DP-8 DP-7
 
-# a: links
-workspace 11:a1 output $mon_l
-workspace 12:a2 output $mon_l
-workspace 13:a3 output $mon_l
-workspace 14:a4 output $mon_l
-workspace 15:a5 output $mon_l
-workspace 16:a6 output $mon_l
-workspace 17:a7 output $mon_l
-workspace 18:a8 output $mon_l
-workspace 19:a9 output $mon_l
-workspace 20:a10 output $mon_l
+workspace 1 output $mon_l
+workspace 2 output $mon_l
+workspace 3 output $mon_l
+workspace 4 output $mon_l
+workspace 5 output $mon_m
+workspace 6 output $mon_m
+workspace 7 output $mon_m
+workspace 8 output $mon_m
+workspace 9 output $mon_r
+workspace 10 output $mon_r
+workspace 11 output $mon_r
+workspace 12 output $mon_r
 
-# s: mitte
-workspace 21:s1 output $mon_m
-workspace 22:s2 output $mon_m
-workspace 23:s3 output $mon_m
-workspace 24:s4 output $mon_m
-workspace 25:s5 output $mon_m
-workspace 26:s6 output $mon_m
-workspace 27:s7 output $mon_m
-workspace 28:s8 output $mon_m
-workspace 29:s9 output $mon_m
-workspace 30:s10 output $mon_m
-
-# d: Laptop rechts
-workspace 31:d1 output $mon_r
-workspace 32:d2 output $mon_r
-workspace 33:d3 output $mon_r
-workspace 34:d4 output $mon_r
-workspace 35:d5 output $mon_r
-workspace 36:d6 output $mon_r
-workspace 37:d7 output $mon_r
-workspace 38:d8 output $mon_r
-workspace 39:d9 output $mon_r
-workspace 40:d10 output $mon_r
-
-# Super+N / Super+Shift+N: Workspace N des Monitors, auf dem man gerade ist.
+# Super+N = Workspace N, egal auf welchem Bildschirm er liegt (der Fokus springt
+# mit); 11/12 auf ß und ´ neben der 0. Super+Shift+N = Fenster dorthin.
 bindsym $mod+1 exec ~/.config/sway/scripts/ws.sh go 1
 bindsym $mod+2 exec ~/.config/sway/scripts/ws.sh go 2
 bindsym $mod+3 exec ~/.config/sway/scripts/ws.sh go 3
@@ -327,16 +309,20 @@ bindsym $mod+7 exec ~/.config/sway/scripts/ws.sh go 7
 bindsym $mod+8 exec ~/.config/sway/scripts/ws.sh go 8
 bindsym $mod+9 exec ~/.config/sway/scripts/ws.sh go 9
 bindsym $mod+0 exec ~/.config/sway/scripts/ws.sh go 10
-bindsym $mod+Shift+1 exec ~/.config/sway/scripts/ws.sh move 1
-bindsym $mod+Shift+2 exec ~/.config/sway/scripts/ws.sh move 2
-bindsym $mod+Shift+3 exec ~/.config/sway/scripts/ws.sh move 3
-bindsym $mod+Shift+4 exec ~/.config/sway/scripts/ws.sh move 4
-bindsym $mod+Shift+5 exec ~/.config/sway/scripts/ws.sh move 5
-bindsym $mod+Shift+6 exec ~/.config/sway/scripts/ws.sh move 6
-bindsym $mod+Shift+7 exec ~/.config/sway/scripts/ws.sh move 7
-bindsym $mod+Shift+8 exec ~/.config/sway/scripts/ws.sh move 8
-bindsym $mod+Shift+9 exec ~/.config/sway/scripts/ws.sh move 9
-bindsym $mod+Shift+0 exec ~/.config/sway/scripts/ws.sh move 10
+bindsym $mod+ssharp exec ~/.config/sway/scripts/ws.sh go 11
+bindsym $mod+dead_acute exec ~/.config/sway/scripts/ws.sh go 12
+bindsym $mod+Shift+1 move container to workspace number 1
+bindsym $mod+Shift+2 move container to workspace number 2
+bindsym $mod+Shift+3 move container to workspace number 3
+bindsym $mod+Shift+4 move container to workspace number 4
+bindsym $mod+Shift+5 move container to workspace number 5
+bindsym $mod+Shift+6 move container to workspace number 6
+bindsym $mod+Shift+7 move container to workspace number 7
+bindsym $mod+Shift+8 move container to workspace number 8
+bindsym $mod+Shift+9 move container to workspace number 9
+bindsym $mod+Shift+0 move container to workspace number 10
+bindsym $mod+Shift+ssharp move container to workspace number 11
+bindsym $mod+Shift+dead_acute move container to workspace number 12
 
 
 # ── Session ───────────────────────────────────────────────────────────────────
@@ -352,7 +338,7 @@ bindsym $mod+x       exec --no-startup-id keepassxc
 bindsym $mod+Shift+p exec --no-startup-id alacritty -e calcurse
 bindsym $mod+Shift+v exec --no-startup-id ~/.config/sway/scripts/clip.sh
 bindsym $mod+Tab     exec --no-startup-id ~/.local/bin/quickshell ipc call overview toggle
-# Befehlsleiste: Fokus in die Kommandozeile, [m] [b+a/s/d] [w+a..oe] [Fenster] oder #befehl,
+# Befehlsleiste: Fokus in die Kommandozeile, [m] Workspace-Code (a … ö, öa … öf) oder #befehl,
 # siehe quickshell/CommandBar.qml
 bindsym $mod+f       exec --no-startup-id ~/.local/bin/quickshell ipc call bar toggle
 # Notification-Center auch per Tastatur, nicht nur ueber die Glocke
@@ -363,7 +349,7 @@ bindsym $mod+t       exec --no-startup-id "$private_shell/get_pwa_id.sh todo    
 bindsym $mod+Shift+t exec --no-startup-id "teams-for-linux"
 bindsym $mod+Shift+m exec --no-startup-id "$private_shell/get_pwa_id.sh outlook    | xargs $private_shell/pwa_launcher.sh"
 bindsym $mod+Shift+w exec --no-startup-id "$private_shell/get_pwa_id.sh whatsapp   | xargs $private_shell/pwa_launcher.sh"
-bindsym $mod+Shift+h exec --no-startup-id "$private_shell/get_pwa_id.sh whiteboard | xargs $private_shell/pwa_launcher.sh"
+# Whiteboard: #open whiteboard (Super+Shift+h verschiebt Fenster)
 bindsym $mod+Shift+o exec --no-startup-id "$private_shell/get_pwa_id.sh office365  | xargs $private_shell/pwa_launcher.sh"
 bindsym $mod+Shift+s exec --no-startup-id ~/.config/sway/scripts/screens.py
 bindsym $mod+Ctrl+s  exec --no-startup-id ~/.config/sway/scripts/screens.py --no-laptop
@@ -385,10 +371,10 @@ for_window [app_id="tradingview"] inhibit_idle visible
 # ── Resize Mode — visually distinct ───────────────────────────────────────────
 bindsym $mod+r mode "[ RESIZE ]"
 mode "[ RESIZE ]" {
-        bindsym $left  resize shrink width  10 px or 10 ppt
-        bindsym $down  resize grow   height 10 px or 10 ppt
-        bindsym $up    resize shrink height 10 px or 10 ppt
-        bindsym $right resize grow   width  10 px or 10 ppt
+        bindsym h      resize shrink width  10 px or 10 ppt
+        bindsym j      resize shrink height 10 px or 10 ppt
+        bindsym k      resize grow   height 10 px or 10 ppt
+        bindsym l      resize grow   width  10 px or 10 ppt
         bindsym Left   resize shrink width  10 px or 10 ppt
         bindsym Down   resize grow   height 10 px or 10 ppt
         bindsym Up     resize shrink height 10 px or 10 ppt

@@ -63,16 +63,6 @@ tooltip label { padding: 5px 7px; }
 }
 #custom-launcher:hover { background: @hover; }
 
-/* ── Monitor-Kuerzel A/S/D vor den Workspaces ───────────────────────────────*/
-#custom-monitor {
-  color: @ink;
-  background: @fill;
-  border: 1px solid rgba(255, 220, 0, 0.50);
-  border-radius: 4px;
-  padding: 0 6px;
-  margin: 4px 2px 4px 0;
-}
-
 /* ── Workspaces = Waffenauswahl ─────────────────────────────────────────────*/
 #workspaces { margin: 0 4px; }
 

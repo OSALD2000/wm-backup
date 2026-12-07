@@ -22,11 +22,11 @@ Aenderungen an `theme.sh` immer in beiden Kopien nachziehen.
 | Repo-Pfad | Live-Pfad | Was |
 |---|---|---|
 | `sway/config` | `~/.config/sway/config` | Compositor, Keybinds, Workspaces, Farben (`set $hl2_*` …), Autostart |
-| `sway/scripts/` | `~/.config/sway/scripts/` | `lock.sh` (hyprlock, sonst swaylock), `powermenu.sh` (rofi -dmenu), `clip.sh` (Zwischenablage, rofi ueber copyq), `screens.py` (Monitore anordnen, Laptop rechts), `ws.sh` (Super+N = Workspace N des aktuellen Monitors), `console.py` (Konsole Super+Shift+Tab), `market.py` (waybar `custom/market`: NY-Zeit + Session), `journal.py` (Trading-Journal), `note.py` (Schnellnotiz Obsidian), `park.py` (Session parken), `ask.sh` (rofi-Eingabezeile, mit `-` Auswahlliste), `ipv6.sh`, `ticket.py` (Tickets als Markdown im Vault, einzige Schreibstelle, CLI fuer Board und Agenten) |
+| `sway/scripts/` | `~/.config/sway/scripts/` | `lock.sh` (hyprlock, sonst swaylock), `powermenu.sh` (rofi -dmenu), `clip.sh` (Zwischenablage, rofi ueber copyq), `screens.py` (Monitore anordnen, Laptop rechts), `ws.sh` (Workspace 1-12 hin / Fenster dorthin, fuer Super+N und Befehlsleiste), `console.py` (Konsole Super+Shift+Tab), `market.py` (waybar `custom/market`: NY-Zeit + Session), `journal.py` (Trading-Journal), `note.py` (Schnellnotiz Obsidian), `park.py` (Session parken), `ask.sh` (rofi-Eingabezeile, mit `-` Auswahlliste), `ipv6.sh`, `ticket.py` (Tickets als Markdown im Vault, einzige Schreibstelle, CLI fuer Board und Agenten) |
 | `hypr/` | `~/.config/hypr/` | **nur hyprlock** (Sperrbildschirm) + `loading.sh` (Ladebalken). Hyprland selbst wird nicht benutzt |
-| `waybar/` | `~/.config/waybar/` | obere Leiste (`config.jsonc`, `style.css`): Monitor-Badge A/S/D + Workspaces als `<Taste> <Icon>`, sichtbarer Workspace je Monitor hervorgehoben, `custom/agents` = Claude/Codex-Status |
+| `waybar/` | `~/.config/waybar/` | obere Leiste (`config.jsonc`, `style.css`): Workspaces des Bildschirms als `<Nummer> <Icon>`, sichtbarer Workspace je Monitor hervorgehoben, `custom/agents` = Claude/Codex-Status |
 | `rofi/` | `~/.config/rofi/` | Launcher. Sway ruft `rofi -config ~/.config/rofi/config-nord.rasi` auf; der Name "nord" ist historisch, das aktive Theme steht per `@theme` darin (HL2: `hl2-menu.rasi`). `config.rasi` gehoert zu i3 |
-| `eww/` | `~/.config/eww/` | Desktop-Widgets. HL2: `hud-left`/`hud-right` + Lern-Panel `learn` (Super+Z), Hilfe `info` (Super+Shift+Z), Trading-Journal `journal` (Super+Ctrl+j, Formular von `sway/scripts/journal.py`). `scripts/learn.py` = Lern-Timer, Daten in `~/.local/share/learn-timer/`; `scripts/sidebar.py` = Watcher fuer die Befehlsleiste (schreibt `$XDG_RUNTIME_DIR/sidebar.json`, startet Quickshell) + Super+q + Workspace hin/verschieben (`workspaces apply`) + Bilder fuer das Vorschau-Raster Super+Tab (`snap()`); `scripts/agents.py` = Agenten-Panel `agents` (Super+c) + Tafel `agents-board` (Super+g) + waybar `custom/agents` |
+| `eww/` | `~/.config/eww/` | Desktop-Widgets. HL2: `hud-left`/`hud-right` + Lern-Panel `learn` (Super+Z), Hilfe `info` (Super+Shift+Z), Trading-Journal `journal` (`#journal`, Formular von `sway/scripts/journal.py`). `scripts/learn.py` = Lern-Timer, Daten in `~/.local/share/learn-timer/`; `scripts/sidebar.py` = Watcher fuer die Befehlsleiste (schreibt `$XDG_RUNTIME_DIR/sidebar.json`, startet Quickshell) + Super+q + Super+Shift+h/l (`nudge`) + Bilder fuer das Vorschau-Raster Super+Tab (`snap()`); `scripts/agents.py` = Agenten-Panel `agents` (Super+c) + Tafel `agents-board` (Super+g) + waybar `custom/agents` |
 | `swaync/` | `~/.config/swaync/` | Benachrichtigungen (Popups als Pickups unten rechts) + Panel hinter der Glocke |
 | `swaylock/` | `~/.config/swaylock/` | Fallback-Sperre |
 | `alacritty/` | `~/.config/alacritty/` | Terminal. `alacritty.toml` importiert die Farbdatei (`hl2.toml`, `nord.toml`), `lambda.txt` = Begruessung |
@@ -41,6 +41,8 @@ Aenderungen an `theme.sh` immer in beiden Kopien nachziehen.
 Die Zuordnung steht einmalig in `map()` in
 `.claude/skills/theme-switch/scripts/theme.sh`. Kommt eine neue Komponente dazu,
 nur dort eintragen.
+
+Begriffe (Bildschirm, Workspace, Startbildschirm, Workspace-Code, Befehlsleiste): `GLOSSARY.md`.
 
 Nicht im Repo, gehoert aber zum Setup: `~/.config/environment.d/50-wayland.conf`
 (Wayland-Variablen), `/etc/sysctl.d/90-inotify.conf` (`fs.inotify.max_user_watches=524288`: VS Code + IntelliJ brauchen ueber 45000, sonst verliert Quickshell seine Datei-Watches und die Befehlsleiste friert ein), `~/.local/bin/shot-wl` (Screenshots), Pakete `tesseract-ocr` +
@@ -113,14 +115,15 @@ ein neuer Tag (`HL2-v2`). Alle Themes liegen linear auf `master`, Commits heisse
 | `HL2-v39` | wie v38, Claude-/Codex-Sessions in der Befehlsleiste als `✳ Claude` / `◎ Codex` mit Session-Titel und Status (aus `agents.json`), `#all text` sucht im Baum. |
 | `HL2-v40` | wie v39, Caps Lock ist zweite Super-Taste statt Escape (`xkb_options caps:super`). |
 | `HL2-v41` | wie v40, Befehlsleiste ohne `b`/`w`: `[m] [Bildschirm] [Workspace] Fenster` mit Leerzeichen, von rechts gelesen, Ausfuehren mit Enter (`a s aa`, `f `, `m a f`); Ziele `> a j`. |
-| `HL2-v42` | wie v41, Befehlsleiste mit eigenen Tasten je Ebene, ohne Leerzeichen: Bildschirm `A`/`S`/`D`, Workspace `a`…`ö`, Fenster Ziffern (`3`, `f3`, `As11`, `mAf`), Eindeutiges sofort ohne Enter, beim Verschieben geht der Fokus mit; Overlays (Leiste, Vorschau, Tickets) schliessen bei Fokuswechsel auf einen anderen Monitor; Alt+Tab im geteilten Tab, Scrollen per Super+Alt+j/k, `#suspend`, waybar-Idle-Inhibitor startet aktiv (Bildschirm bleibt an). **Aktueller Standard** fuer neue Themes |
+| `HL2-v42` | wie v41, Befehlsleiste mit eigenen Tasten je Ebene, ohne Leerzeichen: Bildschirm `A`/`S`/`D`, Workspace `a`…`ö`, Fenster Ziffern (`3`, `f3`, `As11`, `mAf`), Eindeutiges sofort ohne Enter, beim Verschieben geht der Fokus mit; Overlays (Leiste, Vorschau, Tickets) schliessen bei Fokuswechsel auf einen anderen Monitor; Alt+Tab im geteilten Tab, Scrollen per Super+Alt+j/k, `#suspend`, waybar-Idle-Inhibitor startet aktiv (Bildschirm bleibt an). |
+| `HL2-v43` | wie v42, 12 Workspaces statt 3 Monitore x 10: Startbildschirm 1-4 links, 5-8 Mitte, 9-12 Laptop, ganze Workspaces verschiebbar (Super+Ctrl+j/k, `#ws`); Super+1…0/ß/´ = 1-12, Befehlsleiste nur noch Workspace-Codes `a s d f j k l ö` + `öa ös öd öf` (`m` = Fenster mitnehmen), Super+h/l = Fokus links/rechts, Super+Shift+j/k = Fenster auf Nachbarbildschirm, Journal per `#journal`, Overlays geben den Fokus beim Schliessen ausdruecklich zurueck, Trainer entfernt. **Aktueller Standard** fuer neue Themes |
 
 Welcher Tag gerade live ist: `theme.sh current` (steht in
 `~/.local/state/wm-theme`; ohne die Datei gilt der Tag auf HEAD).
 
 ## Standard-Bedienung (gilt fuer jedes neue Theme)
 
-Seit `HL2-v4` ist die Bedienung fest, ergaenzt in `HL2-v5` bis `HL2-v42` (Vorschau,
+Seit `HL2-v4` ist die Bedienung fest, ergaenzt in `HL2-v5` bis `HL2-v43` (Vorschau,
 Zwischenablage, Konsole, Pickup-Popups, Workspace-Nummern und Fensterzahl in waybar,
 Ticket-Board, Navigator, Befehlsleiste). Alles in dieser Liste gilt fuer
 **jedes** neue Theme, nicht nur fuer HL2: es aendert nur den **Look**
@@ -128,26 +131,28 @@ Ticket-Board, Navigator, Befehlsleiste). Alles in dieser Liste gilt fuer
 die Bausteine unten. Basis fuer ein neues Theme ist immer der neueste Standard-Tag.
 Wer davon abweicht, fragt vorher.
 
-- **Workspaces:** jeder Monitor hat eigene 1-10, gleiches Raster ueberall:
-  1 Terminal, 2 Browser, 3 Code, 4 Code 2, 5 Trading, 6 frei, 7 Tools,
-  8 Todos, 9 Chat, 10 Medien. Name `<nr>:<kuerzel><N>`: `a` = links (11-20),
-  `s` = Mitte (21-30), `d` = Laptop (31-40) (bis HL2-v30 `u`/`i`/`o`). Kuerzel nach **Position** ueber
-  die Fallback-Listen `$mon_l/$mon_m/$mon_r`, nicht nach Anschlussname.
-  Die Nummer haelt die Sortierung, `ws.sh` rechnet daraus den Monitor zurueck.
-  **Kuerzel nach Anzahl Monitore:** 1 Monitor = nur `d`, 2 = `d` + `s`,
-  3 = `d` + `s` + `a`. Workspaces mit fehlendem Kuerzel (Assigns,
-  abgezogener Schirm, erster Workspace nach dem Login) klappt der Watcher
-  (`collapse()` in `sidebar.py`) mit gleicher Nummer auf das letzte vorhandene
-  Kuerzel zusammen (`23:s3` -> `33:d3`). Genauso jeder Workspace mit dem
-  Kuerzel eines anderen Monitors (Login: sway legt den ersten Workspace je
-  Schirm an, bevor alle da sind): er bekommt das Kuerzel seines Monitors, per
-  `rename`, wenn es den Ziel-Workspace noch nicht gibt. Steckt man einen Schirm wieder an,
-  wandern die Fenster nicht zurueck. Alte Namen mit `u`/`i`/`o` gelten dabei als
-  fremd und werden so beim ersten Lauf auf `a`/`s`/`d` umbenannt.
-- **Tasten:** `Super+N` / `Super+Shift+N` = Workspace N des aktuellen Monitors
-  (hin / Fenster schieben). Andere Monitore ueber die **Befehlsleiste** (`Super+f`, unten).
-  `Super+j` / `Super+k` = Fokus auf den Bildschirm links / rechts (`focus output`,
-  ohne Umlauf); Fokus innerhalb des Monitors per `Super+l/ö` und Pfeile.
+- **Workspaces:** 12 Stueck, Namen `1` … `12`, nicht fest an einen Monitor
+  gebunden (seit HL2-v43; bis HL2-v42 je Monitor eigene 1-10 mit Kuerzeln
+  a/s/d bzw. u/i/o). Jeder entsteht auf seinem **Startbildschirm** (`workspace N
+  output $mon_l|$mon_m|$mon_r`): 1 Terminal, 2 Browser, 3 Trading, 4 frei (Park-Platz)
+  links; 5 Code, 6 Code 2, 7 Browser 2, 8 Terminal 2 Mitte; 9 Chat, 10 Todos,
+  11 Tools, 12 Medien Laptop. Fehlt ein Bildschirm, nimmt sway ueber die
+  Fallback-Listen den naechsten (nur Laptop = alle 12 dort) und holt sie beim
+  Anstecken selbst zurueck. Ein ganzer Workspace laesst sich verschieben
+  (Super+Ctrl+j/k, `#ws`); wird er leer, loescht sway ihn, beim naechsten Mal
+  entsteht er wieder auf dem Startbildschirm. Zur Laufzeit nie `workspace N output X`
+  schicken: das ueberschreibt den Startbildschirm bis zum Reload. Workspace-Code
+  (Befehlsleiste, waybar): `a s d f j k l ö` = 1-8, `öa ös öd öf` = 9-12.
+- **Tasten:** `Super+1`…`Super+0`, `Super+ß`, `Super+´` = Workspace 1-12, egal auf
+  welchem Bildschirm er liegt (Fokus und Maus springen mit, `ws.sh go`);
+  mit Shift = aktives Fenster dorthin (Fokus bleibt). `Super+j` / `Super+k` =
+  Fokus auf den Bildschirm links / rechts (`focus output`), mit Shift = Fenster
+  dorthin, mit Ctrl = ganzer Workspace dorthin (Fokus geht jeweils mit).
+  `Super+h` / `Super+l` = Fokus links / rechts, am Rand ans andere Ende desselben
+  Workspaces (`focus_wrapping workspace`), mit Shift = Fenster in der Tab-Reihenfolge
+  tauschen (`sidebar.py nudge focused`, bleibt am Ende stehen; `move left` wuerde es
+  auf den Nachbarbildschirm werfen). Pfeile = Fokus, mit Shift `move`. Kein
+  `split h` auf Super+h (teilen per `#split`), Super+v = `split v`, Super+w/e = Layout.
   `Super+q` / `Super+Ctrl+q` = naechstes / voriges Fenster der Tabs,
   bleibt auf dem Monitor. `Alt+Tab` / `Alt+Shift+Tab` = dasselbe nur im geteilten
   Tab (`#split`) des aktiven Fensters (`sidebar.py split-next|split-prev`), ohne
@@ -155,6 +160,7 @@ Wer davon abweicht, fragt vorher.
   (Fenster unter der Maus, `ydotool mousemove -w`, halten = weiter). Dasselbe wie `Super+q` per Mausrad kippen (ohne Taste, `button7` =
   rechts = naechstes, `button6` = links = voriges, `--whole-window`, nur `--input-device=$tiltmouse` = Funkmaus, sonst loest seitliches Touchpad-Wischen es aus).
   Kippen mit Super ist nicht belegt. `Super+Ctrl+f` = Vollbild. `Super+Shift+z` = Hilfe.
+  Resize-Mode (`Super+r`): h/l = schmaler/breiter, j/k = niedriger/hoeher.
   `Super+Tab` = alle Fenster aller Monitore als Vorschau-Raster (Quickshell; Bild =
   letzter sichtbarer Stand, sway kann verdeckte Fenster nicht abfotografieren).
   `Super+m` = Ticket-Board. `Super+Print` = OCR: Bereich aufziehen,
@@ -166,50 +172,44 @@ Wer davon abweicht, fragt vorher.
   Leiste direkt unter der waybar, volle Breite, 30 px, immer sichtbar, reserviert
   Platz (Ebene `bottom` + `exclusiveZone`: sway setzt die waybar auf `top` zuerst).
   **Links die Tabs** = Fenster des sichtbaren Workspaces (`wins` aus `sidebar.json`,
-  Baum-Reihenfolge) mit Code, Icon, App und Titel; aktives Fenster (`active`, auch
+  Baum-Reihenfolge) mit Icon, App und Titel; aktives Fenster (`active`, auch
   ohne Tastaturfokus) mit federnd gleitender Markierung, Eintraege ploppen rein/raus.
   Klick fokussiert, Mittelklick schliesst, Mausrad sortiert (`sidebar.py nudge`),
   Hover = voller Titel als Popup (deckend, ohne Ausblenden: halbtransparent gab
-  Geisterbilder). Breite je Tab 120-260 px, sonst die ersten + `+N`.
+  Geisterbilder). Breite je Tab 120-260 px, sonst die ersten + `+N`. Tippt man `#`,
+  stehen **Tab-Nummern** 1, 2, 3 … an den Tabs (Argumente fuer `#split`/`#close`/`#only`/`#full`).
   **Rechts die Kommandozeile**: `Super+f` (oder Klick) oeffnet ein Overlay mit
   exklusivem Tastaturfokus genau ueber dem Eingabefeld (eine Leiste auf `bottom`
   bekommt unter sway keinen Fokus; die Leiste selbst wechselt die Ebene nie, sonst
-  rutscht sie ueber die waybar). Esc, Klick daneben oder ein ausgefuehrter Befehl
-  geben den Fokus zurueck; wechselt der Fokus auf einen anderen Monitor (Klick dort,
-  Super+j/k), geht die Kommandozeile zu, sonst hielte sie alle Tasten fest (gilt
-  genauso fuer Vorschau-Raster und Ticket-Board). Eingabe
-  `[m] [Bildschirm] [Workspace] [Fenster]` **ohne Leerzeichen**, von links gelesen,
-  jede Ebene mit eigenen Tasten (seit HL2-v42; bis HL2-v41 alles `a…ö` mit
-  Leerzeichen, von rechts): **Bildschirm** = Grossbuchstabe `A`/`S`/`D`,
-  **Workspace** = Kleinbuchstabe `a s d f g h j k l ö` = 1-10, **Fenster** = Ziffern
-  `1`…`9`, `0` = 10, ab 11 zweistellig `11`, `12` … (gleich, auch wenn Fenster
-  dazukommen). Fehlt Bildschirm/Workspace, gilt der aktuelle Bildschirm / sichtbare
-  Workspace. **Eindeutiges fuehrt sofort aus** (`nav.js` `now()`): ein Fenstercode,
-  dem kein laengerer folgen kann, und `m` mit Workspace; sonst Enter (Workspace oder
-  Bildschirm allein, `mA`, `1` bei 11+ Fenstern). `m` vorne = das beim Oeffnen aktive
-  Fenster verschieben, **der Fokus geht mit** (`sidebar.py workspaces apply move`
-  fokussiert es danach). Backspace = ein Zeichen zurueck, Taste, die nicht passen
-  kann (falsche Reihenfolge, Bildschirm, den es nicht gibt, Code ohne Fenster) =
-  Eingabefeld wackelt rot. Rechts im Feld steht, was Enter taete (`nav.js` `label()`).
-  Beispiele: `3` = Fenster 3 hier; `f` + Enter = Workspace 4 hier; `f3` = dort
-  Fenster 3; `As11` = A2, Fenster 11; `A3` = sichtbarer Workspace von A, Fenster 3;
-  `S` + Enter = Fokus auf Bildschirm S; `mAf` = aktives Fenster nach A4; `mf` = auf
-  Workspace 4 hier; `mA` + Enter = auf den sichtbaren Workspace von A. Beim Tippen
-  leuchten die passenden Tabs; geht es um einen anderen Bildschirm/Workspace, klappt
-  unter dem Eingabefeld die Fensterliste dort mit Code auf (Zeilen anklickbar).
+  rutscht sie ueber die waybar). Esc oder Klick daneben schliessen und geben den
+  Fokus **ausdruecklich** an das vorher aktive Fenster zurueck (`dismiss()`, gilt
+  genauso fuer Vorschau-Raster und Ticket-Board; ohne das blieb Chrome manchmal ohne
+  Tastatur). Ein ausgefuehrter Befehl schliesst ohne Zuruecksetzen; wechselt der Fokus
+  auf einen anderen Monitor (Klick dort, Super+j/k), geht die Kommandozeile zu, sonst
+  hielte sie alle Tasten fest. Den fokussierten Monitor lesen die Overlays aus
+  `sidebar.json` (`focus`), nicht aus `I3.focusedMonitor`: der bleibt nach
+  `move workspace to output` stehen.
+  Eingabe (seit HL2-v43) = **Workspace-Code**: `a s d f j k l ö` = 1-8, `öa ös öd öf`
+  = 9-12, jede Nummer genau einen Code (`nav.js` `CODES`). Eindeutiges fuehrt sofort
+  aus (`now()`), nur `ö` (8) wartet auf Enter. `m` vorne = das beim Oeffnen aktive
+  Fenster dorthin, **der Fokus geht mit** (`mj`, `möa`). Backspace = ein Zeichen
+  zurueck, Taste, die kein Anfang eines Codes ist = Eingabefeld wackelt rot. Rechts im
+  Feld steht, was Enter taete (`label()`), darunter klappt auf, was auf dem getippten
+  Workspace liegt (leer = entsteht auf dem Startbildschirm; Zeilen anklickbar).
+  Fenster waehlt man per Klick, Super+q oder `#all`, nicht per Code (bis HL2-v42
+  Bildschirm `A`/`S`/`D` + Workspace `a`…`ö` + Fenster-Ziffern).
   **Befehle** `#wort arg …` mit Enter (nur am Leerzeichen getrennt, `#` ohne Shift auf
   deutscher Tastatur; bis HL2-v35 `:`); `#` allein
   listet alle mit Hilfe. **Tab** ergaenzt den Befehlsnamen (`nav.js` `complete()`):
   ein Treffer = ganzer Name + Leerzeichen, mehrere = gemeinsamer Anfang, danach
   blaettern Tab / Shift+Tab durch die Treffer (Zeile leuchtet), kein Treffer =
-  rot wackeln; Argumente werden (noch) nicht ergaenzt. Codes in Befehlen = Codes der Tabs (Liste mit Komma),
-  Ziel mit `>` + `[Bildschirm][Workspace]` ohne Fenstercode (`Aj` = A7, `f` = Workspace 4 hier,
-  `A` = sichtbarer Workspace von A):
-  `#all` = Baum Bildschirm -> Workspace -> App mit dem kuerzesten Befehl je App
-  (`nav.js` `route()`), direkt daraus tippen, Enter/Esc klappt zu. `#all text` =
-  **Suche**: nur Fenster, deren App, Titel, Werkzeug, Session-Titel, Verzeichnis oder
-  Bereich `text` enthaelt (Codes bleiben die Plaetze im Workspace), Enter = erster
-  Treffer. **Agenten in der Leiste**: die Leiste liest `$XDG_RUNTIME_DIR/agents.json`
+  rot wackeln; Argumente werden (noch) nicht ergaenzt. Fenster in Befehlen =
+  Tab-Nummern (Liste mit Komma), Ziel mit `>` = Workspace-Code (`> öa` = 9):
+  `#all` = Baum Bildschirm -> Workspace (Code, Nummer, Bereich) -> Apps, Code tippen =
+  hin, Klick auf eine App = Fenster, Enter/Esc klappt zu. `#all text` =
+  **Suche**: nur Fenster, deren App, Titel, Werkzeug, Session-Titel, Verzeichnis,
+  Bereich, Code oder Nummer `text` enthaelt, Enter = erster Treffer. **Agenten in der
+  Leiste**: die Leiste liest `$XDG_RUNTIME_DIR/agents.json`
   (von `agents.py watch`, je Session `con` = sway-Fenster); laeuft in einem Fenster
   eine Claude-/Codex-Session, zeigen Tab, Liste und Baum statt App-Icon und Name
   `✳ Claude` / `◎ Codex`, den Session-Titel und den Status (`⚙` arbeitet, `✓`
@@ -217,17 +217,21 @@ Wer davon abweicht, fragt vorher.
   Keine Hooks noetig (Codex hat keine Start/Stop-Hooks).
   `#split` = alle Fenster nebeneinander als ein geteilter Tab (ab 4 zwei Reihen),
   `#split 1,2` = nur diese als geteilter Tab, der Rest bleibt Vollbild-Tabs,
-  `#split 1,2 > Aj` = dasselbe dort (Fokus geht mit; Paar rutscht ans Ende der
+  `#split 1,2 > l` = dasselbe auf Workspace 7 (Fokus geht mit; Paar rutscht ans Ende der
   Tabs), `#reset` = alle Teilungen aufloesen, wieder Tabs. Geteilte Tabs haben in
   der Leiste eine gemeinsame Unterstreichung (`group` in `sidebar.json`).
   `#close 1,2` / `#only 1` / `#clear` = diese / alle ausser / alle Fenster im
   Workspace schliessen (sway `kill`, Apps mit ungespeicherten Aenderungen fragen
   selbst). `#full [1]` = Vollbild an/aus. `#back` = voriger Workspace
-  (`back_and_forth`, auch ueber Bildschirme). `#open name [> ziel]` = App aus den
+  (`back_and_forth`, auch ueber Bildschirme). `#ws [code] > links|mitte|laptop` =
+  ganzen Workspace (ohne Code den sichtbaren) auf diesen Bildschirm schieben, Fokus
+  geht mit (Namen aus `places` in `sidebar.json`: eDP = Laptop, externe nach x, der
+  erste links, der letzte Mitte). `#open name [> code]` = App aus den
   Desktop-Eintraegen starten (Kennung oder Name, genau vor Anfang vor enthalten,
-  `gtk-launch`), mit Ziel dort. `#park name` / `#unpark [name]` = `park.py`,
+  `gtk-launch`), mit Ziel dort (z. B. `#open whiteboard`). `#park name` / `#unpark [name]` = `park.py`,
   `#note Titel #tag` = `note.py`, `#ticket PROJ: Titel #label !prio` = Ticket in
-  ToDo (`ticket.py quick todo`), `#suspend N` = in N Minuten
+  ToDo (`ticket.py quick todo`), `#journal` = Trading-Journal (`journal.py`, 0,4 s
+  verzoegert, damit der Screenshot das Overlay nicht erwischt), `#suspend N` = in N Minuten
   schlafen (`commands/suspend.sh`, systemd-Timer `suspend-timer`, ohne N = abbrechen),
   `#zj name [tab]` = Zellij-Session (`commands/zj.py`): ihr Fenster fokussieren (sway-Titel
   `name | …`, also auch von Hand gestartete), sonst in neuem Alacritty anhaengen/anlegen
@@ -240,8 +244,8 @@ Wer davon abweicht, fragt vorher.
   Datei in `commands/`, `~/…` oder absoluter Pfad, ausfuehrbar, beliebige Sprache
   (aber nicht node: das gibt es nur ueber nvm, nicht im PATH von sway). Woerter
   nach `#name` als Argumente (nie durch eine Shell-Zeile). Umgebung `BAR_CONTEXT`
-  = JSON des eingefrorenen Stands (`output`, `here`, `con` = aktives Fenster,
-  `tabs` mit `code`/`id`/`name`/`title`, `grid`). stdout = `{"notify": "Text"}`
+  = JSON des eingefrorenen Stands (`output`, `con` = aktives Fenster,
+  `tabs` mit `code` (= Tab-Nummer)/`id`/`name`/`title`, `grid`, `places`). stdout = `{"notify": "Text"}`
   oder Klartext (erste Zeile) = Meldung im Eingabefeld (4 s), Exit != 0 = rote
   Meldung (letzte stderr-Zeile). Fenster-Befehle in `commands/win.py`
   (`selftest`; plant sway-Befehle als Liste: Abloesen ueber den Hilfs-Workspace
@@ -250,34 +254,21 @@ Wer davon abweicht, fragt vorher.
   das Layout, deshalb Reihen erst einzeln). `{"builtin": "tree"}` nur fuer Befehle,
   die die Leiste selbst kann; wenige halten. Codes bleiben feste Grammatik in
   `nav.js` (Pruefung je Taste, kein Prozessstart).
-  Daten = `"grid"` aus `sidebar.json`, beim Oeffnen eingefroren (Codes stabil,
-  geschlossene Fenster tun nichts); aktives Fenster = `focused` darin.
-  Workspace hin/verschieben ueber `sidebar.py workspaces apply go|move OUTPUT N CON`
-  (legt den Workspace auf dem richtigen Monitor an), Fenster und Bildschirm per
-  `I3.dispatch`. Test: `node tests/nav.cjs`. **Ueben**: `tools/nav-trainer.html` lokal
-  im Browser oeffnen = Spiel mit Nachbildung der Leiste (Tabs, Eingabe, Liste, Baum,
-  Tab-Ergaenzung) auf einem simulierten Desktop, gleiche `nav.js`, `#`-Befehle als
-  JS-Simulation aller Befehle aus `commands.json` (auch open/park/unpark/note/ticket;
-  App-Katalog im Trainer, keine echten Apps oder Vault-Dateien). Level 1 Fenster,
-  2 Workspaces, 3 Bildschirme, 4 Verschieben, 5 Befehle, 6 Suchen, 7 Mix, 8 Apps,
-  9 Sessions, 10 Notizen & Tickets. Standard = **Lernen** ohne Zeitdruck/Leben:
-  Erklaerung je Typ, F1 zeigt einen Weg, nach Fehlern Enter = gleiche Ausgangslage
-  nochmal, nach Erfolg Enter = weiter. Alle Typen unten einzeln waehlbar;
-  Fortschritt zaehlt nur Loesungen ohne Hilfe. **Tempo-Test** = drei Leben,
-  Tempo-Bonus, Combo, Gesamt-/Denkzeit, eigener Zeitschnitt und Bestwerte.
-  Runde = mindestens 20 Aufgaben (Mix alle Typen), jeder Typ vor Wiederholung.
-  Ergebnis zaehlt; Tab-Uebung verlangt zusaetzlich Tab. Alles im localStorage
-  (`nav-game-v1`); Lernen veraendert keine Tempo-Bestwerte. Leertaste = neue Runde.
-  Test: `node tests/trainer.cjs` prueft Befehlsabdeckung, Musterloesungen,
-  Simulation, Wiederholen und Moduswechsel. Seit HL2-v34 statt Workspace-Raster (Super+u),
-  Ziel-Monitor (Super+Esc, Super+Ctrl+N) und Super+Kippen; seit HL2-v35 als Leiste
-  statt Overlay (Navigator) und statt der Fensterliste links (samt Super+b und
-  waybar `custom/wins`).
-- **Trading-Journal** (`Super+Ctrl+j`, `sway/scripts/journal.py`, eww `journal`):
+  Daten = `"grid"` aus `sidebar.json` (12 Eintraege mit `number`, `code`, `area`,
+  `output`/`place` = wo er gerade liegt, leer = gibt es nicht), beim Oeffnen
+  eingefroren; aktives Fenster = `focused` in `wins`. Workspace hin/verschieben ueber
+  `sway/scripts/ws.sh go N` / `move N CON` (`workspace number N`: sway legt ihn auf dem
+  Startbildschirm an; danach `focus output`, weil nur das die Maus mitzieht).
+  Test: `node tests/nav.cjs`. Den Trainer `tools/nav-trainer.html` gibt es seit
+  HL2-v43 nicht mehr.
+  Seit HL2-v34 statt Workspace-Raster (Super+u), Ziel-Monitor (Super+Esc, Super+Ctrl+N)
+  und Super+Kippen; seit HL2-v35 als Leiste statt Overlay (Navigator) und statt der
+  Fensterliste links (samt Super+b und waybar `custom/wins`).
+- **Trading-Journal** (`#journal`, bis HL2-v42 Super+Ctrl+j; `sway/scripts/journal.py`, eww `journal`):
   Screenshot des fokussierten Monitors (per `crop_chart()` auf die helle
   Chart-Flaeche samt Achsen zugeschnitten, ImageMagick; ohne helle Flaeche bleibt
   er ganz), dann ein Formular-Panel auf diesem
-  Monitor (nochmal Super+Ctrl+j oder ✕ = verwerfen, Bild weg). Oben
+  Monitor (nochmal `#journal` oder ✕ = verwerfen, Bild weg). Oben
   `+ <letztes Setup>` (nur Timeframe; solange `offen` auch Entry-Zeit (setzt Session + HHMM im Namen), Ergebnis, R) oder
   `Neues Setup`: Live/Backtest, Datum `TT.MM.JJJJ` + Entry-Zeit NY `HH:MM` (darf leer bleiben:
   dann ohne Zeit/Session im Namen; vorbelegt heute/jetzt; Session daraus wie in `market.py`), Symbol (`SYMBOLS`
@@ -308,7 +299,7 @@ Wer davon abweicht, fragt vorher.
   Sperrbildschirm, solange der Chart zu sehen ist.
 - **Session parken** (`sway/scripts/park.py save|restore [NAME]`, `#park`/`#unpark`): `Super+Ctrl+p` fragt per `ask.sh`
   einen Namen (ohne NAME), merkt sich je Fenster aller Monitore (ohne Scratchpad) den
-  Workspace und schiebt alle auf `36:d6`. `Super+Ctrl+Shift+p` zeigt die
+  Workspace und schiebt alle auf Workspace `4` (frei, bis HL2-v42 `36:d6`). `Super+Ctrl+Shift+p` zeigt die
   geparkten Sessions (`ask.sh TITEL -` = Auswahlliste), schiebt jedes noch
   offene Fenster zurueck und vergisst die Session. Gleicher Name = Session
   erweitern. Gespeichert per con_id in `$XDG_RUNTIME_DIR/parked.json`, gilt
@@ -332,14 +323,14 @@ Wer davon abweicht, fragt vorher.
 - **Vorschau-Raster** (`Super+Tab`, Quickshell `quickshell/Overview.qml`,
   `quickshell ipc call overview toggle|open|close`, zum Testen `press NAME`,
   `type TEXT` (= Filter), `info`): Overlay auf dem fokussierten Monitor,
-  alle Fenster aller Monitore als Kacheln (Reihenfolge wie der Baum `#all`,
+  alle Fenster aller Monitore als Kacheln (Reihenfolge = Workspace 1-12,
   Daten = `"grid"` aus `sidebar.json`), Spaltenzahl so, dass die Kacheln am
-  groessten werden. Kachel = Bild + Kennzeichen `<Kuerzel> <Bereich>` (● =
+  groessten werden. Kachel = Bild + Kennzeichen `<Code> <Nummer> <Bereich>` (● =
   Workspace gerade sichtbar) + App-Icon, Name, Titel. Startet auf dem
   fokussierten Fenster. Tasten: `h/j/k/l` oder Pfeile, Tab/Shift+Tab = weiter/
-  zurueck, `a/s/d` = erstes Fenster des Monitors, `/` = Filter (App, Titel,
-  Kuerzel, Bereich; Esc leert), Enter = hin, **Entf** = Fenster schliessen
-  (Raster bleibt offen, Kachel blitzt rot und klappt weg), Esc = zu. Maus: Hover
+  zurueck, `/` = Filter (App, Titel, Code, Nummer, Bereich; Esc leert), Enter =
+  hin, **Entf** = Fenster schliessen (Raster bleibt offen, Kachel blitzt rot und
+  klappt weg), Esc = zu (Fokus zurueck ans vorige Fenster). Maus: Hover
   waehlt (nur bei echter Bewegung), Klick = hin, Mittelklick oder ✕ = schliessen.
   Animiert wie das Ticket-Board (Abtastlinie, Kacheln staffeln herein, Rahmen
   gleitet federnd, gewaehlte Kachel zoomt beim Springen). Bilder macht der
@@ -404,15 +395,17 @@ Wer davon abweicht, fragt vorher.
   nur solange offen) liest jede Sekunde das Transkript-Ende (Bild-Zeilen
   uebersprungen) und kuerzt per Zeilenschaetzung (`fit()`, `CHAR_W`/`LINE_H`
   passend zu `.ch-*` in `eww.scss`) auf das, was in die Spalte passt.
-- **Assigns:** VS Code `23:s3`, IntelliJ `24:s4`, KeePassXC `37:d7`, To Do
-  `38:d8`, Teams `39:d9`, YouTube `40:d10`.
+- **Assigns:** VS Code `5`, IntelliJ `6`, Teams `9`, To Do `10`, KeePassXC `11`,
+  YouTube `12`. Whiteboard-PWA per `#open whiteboard` (Super+Shift+h verschiebt Fenster).
 - **Fenster:** `workspace_layout tabbed`, Tab-Zeile per Schrift 1 + leerem
   `title_format` + Titelbar-Farben = Hintergrund auf ~3px geschrumpft (ganz weg
   geht in Sway nicht). Kein `Super+s` (stacking). Rahmen nur ueber `child_border`.
-- **Hilfe-Panel** (eww `info`, `?` neben AMMO): Matrix Monitor x Nummer +
+- **Hilfe-Panel** (eww `info`, `?` neben AMMO): Matrix Startbildschirm x Workspace
+  (Nummer, Code, Bereich, Assign) +
   alle Shortcuts. **Statisch**: bei neuen Binds oder Assigns mitziehen.
-- **waybar oben:** Badge A/S/D (`custom/monitor`) + je Workspace `<Taste> <Icon>`
-  (`1` … `9`, `0` fuer 10, wie Super+N; steht in `format-icons`). Der sichtbare
+- **waybar oben:** je Workspace, der gerade auf diesem Bildschirm liegt,
+  `<Nummer> <Icon>` (`1` … `12`, wie Super+N; steht in `format-icons`, Namen `1`…`12`;
+  bewusst keine Codes, die lesen sich schlecht). Kein Monitor-Badge mehr. Der sichtbare
   Workspace jedes Monitors ist gleich hervorgehoben wie der fokussierte
   (`button.visible, button.focused` in `style.css`), damit jede Bar zeigt, was
   auf ihrem Monitor gerade offen ist. Die Fenster selbst zeigt die Befehlsleiste
@@ -425,7 +418,7 @@ Ein neues Theme uebernimmt `ws.sh`, `sidebar.py`, `agents.py`, `clip.sh`, `marke
 `format-icons` der waybar (Nummer vor dem Icon) und die Module `custom/market` und `custom/agents`, die
 Workspace-/Bind-Bloecke, den Mode `[ AGENTS ]` und die Konsolen-Regel (`console.py`, `for_window` auf
 cool-retro-term) der sway-Config, die
-Befehlsleiste (`CommandBar.qml`, `nav.js`, `commands/`, `tools/nav-trainer.html`), die eww-Fenster `info`/`agents`/`agents-board`/`journal`, das Ticket-Board (`Tickets.qml`/`TicketCard.qml`/`TicketDetail.qml`/`Chip.qml`, `ticket.py`), das Vorschau-Raster (`Overview.qml`) und Lage/Timeout der swaync-Popups
+Befehlsleiste (`CommandBar.qml`, `nav.js`, `commands/`), die eww-Fenster `info`/`agents`/`agents-board`/`journal`, das Ticket-Board (`Tickets.qml`/`TicketCard.qml`/`TicketDetail.qml`/`Chip.qml`, `ticket.py`), das Vorschau-Raster (`Overview.qml`) und Lage/Timeout der swaync-Popups
 (`swaync/config.json`) und passt nur Farben und Schrift an: `eww.scss`, die Farb-Properties oben in `quickshell/shell.qml` (gelten auch fuer Befehlsleiste, Ticket-Board und Vorschau-Raster; `root` hat `hud bg font barBg edge box fill hover` und `warn` = Rot wie waybar `@warn`),
 waybar `style.css`, den Popup-Block in `swaync/style.css` und die
 `-theme-str`-Teile in `clip.sh` und `ask.sh` (die rofi-Theme-Datei liefert den Rest); in
@@ -490,9 +483,11 @@ Skills: `theme-erstellen` (neues Theme bauen und taggen), `theme-switch`
   `console.py dump` holt sie danach nach `profile.json`. Nur `--profile`
   (lang) wirkt, `-p` erkennt die QML-Seite nicht.
 - Quickshell ist **selbst gebaut** (`~/.cache/build/quickshell`, `cmake -GNinja -B build -DCMAKE_INSTALL_PREFIX=~/.local -DCRASH_HANDLER=OFF -DSERVICE_PIPEWIRE=OFF -DSERVICE_PAM=OFF -DSERVICE_POLKIT=OFF -DX11=OFF -DHYPRLAND=OFF -DSCREENCOPY=OFF`, dann `cmake --build build && cmake --install build`). Nutzt private Qt-APIs: nach jedem Qt-Update aus apt **neu bauen**, sonst Absturz. Build-Pakete: `qt6-{base,declarative,shadertools,svg,wayland}-dev` (+ `-private-dev`), `spirv-tools libcli11-dev ninja-build libjemalloc-dev qml6-module-qtquick-effects`.
-- Mod-Taste ist Super; Richtungen `j k l ö` (i3-Stil), aber `Super+j/k` = Bildschirm wechseln (nur mit Shift = verschieben), Caps = zweite Super-Taste (`caps:super`, bis HL2-v39 Escape), Layout `de`.
+- Mod-Taste ist Super; `Super+h/l` = Fokus links/rechts, `Super+j/k` = Bildschirm (Shift = Fenster mit, Ctrl = Workspace mit), Caps = zweite Super-Taste (`caps:super`, bis HL2-v39 Escape), Layout `de`. Bis HL2-v42 `j k l ö` im i3-Stil, `ö` war als `semicolon` gebunden und ging auf deutscher Tastatur nie.
+- `swaymsg` liest Woerter mit `--` als eigene Option (`swaymsg workspace --no-auto-back-and-forth …` scheitert): Befehle als **eine** Zeichenkette uebergeben.
+- `focus output left/right` und `move … to output left/right` laufen am aeussersten Bildschirm im Kreis auf den anderen Rand.
 - `workspace_layout tabbed` gilt nur fuer **neu angelegte** Workspaces. Alte
-  (oder nach `Super+h/v/e`) oeffnen Apps wieder nebeneinander: `Super+w`.
+  (oder nach `Super+v/e`, `#split`) oeffnen Apps wieder nebeneinander: `Super+w`.
 - eww nie mehrfach gleichzeitig starten: zwei Starts = zwei Daemons, einer
   verliert den Socket und zeigt seine Fenster weiter an (doppelte Sidebar),
   `eww kill` erreicht ihn nicht. Deshalb startet nur `sidebar.py watch` eww,

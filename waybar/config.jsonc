@@ -27,7 +27,6 @@
 
   "modules-left": [
     "custom/launcher",
-    "custom/monitor",
     "sway/workspaces",
     "sway/mode",
     "sway/scratchpad",
@@ -58,54 +57,28 @@
     "on-click": "rofi -config ~/.config/rofi/config-nord.rasi -modi drun,run -show drun"
   },
 
-  // Kuerzel dieses Monitors (A/S/D), abgelesen am ersten Workspace auf dem
-  // Output. waybar setzt WAYBAR_OUTPUT_NAME pro Bar.
-  "custom/monitor": {
-    "exec": "swaymsg -t get_workspaces | jq -r --arg o \"$WAYBAR_OUTPUT_NAME\" '[.[] | select(.output == $o) | .name | split(\":\")[1][0:1] | ascii_upcase] | .[0:1] | join(\"\")'",
-    "interval": 5,
-    "tooltip": false
-  },
-
   "sway/workspaces": {
     "disable-scroll": true,
     "all-outputs": false,
-    // Namen "11:a1" … "40:d10" (siehe sway/config). Jede Nummer hat auf jedem
-    // Monitor dieselbe Bedeutung, die Bar zeigt das Bereichs-Icon:
-    // 1 Terminal, 2 Browser, 3 Code, 4 Code 2, 5 Trading, 6 frei, 7 Tools,
-    // 8 Todos, 9 Chat, 10 Medien. Wichtig: {icon}, nicht {name}.
-    // Vor dem Icon die Taste (Super+N, 10 = 0), sonst verliert man den Ueberblick.
+    // Namen "1" … "12" (siehe sway/config). Jede Bar zeigt nur die Workspaces,
+    // die gerade auf ihrem Bildschirm liegen (all-outputs false), als
+    // <Nummer> <Icon> (Nummer = Super+N; Codes fuer Super+f stehen im Hilfe-Panel).
+    // 1 Terminal, 2 Browser, 3 Trading, 4 frei, 5 Code, 6 Code 2, 7 Browser 2,
+    // 8 Terminal 2, 9 Chat, 10 Todos, 11 Tools, 12 Medien. Wichtig: {icon}, nicht {name}.
     "format": "{icon}",
     "format-icons": {
-      "11:a1": "1 \uf120",
-      "12:a2": "2 \uf0ac",
-      "13:a3": "3 \uf121",
-      "14:a4": "4 \uf1c9",
-      "15:a5": "5 \uf201",
-      "16:a6": "6 \uf111",
-      "17:a7": "7 \uf084",
-      "18:a8": "8 \uf00c",
-      "19:a9": "9 \uf086",
-      "20:a10": "0 \uf04b",
-      "21:s1": "1 \uf120",
-      "22:s2": "2 \uf0ac",
-      "23:s3": "3 \uf121",
-      "24:s4": "4 \uf1c9",
-      "25:s5": "5 \uf201",
-      "26:s6": "6 \uf111",
-      "27:s7": "7 \uf084",
-      "28:s8": "8 \uf00c",
-      "29:s9": "9 \uf086",
-      "30:s10": "0 \uf04b",
-      "31:d1": "1 \uf120",
-      "32:d2": "2 \uf0ac",
-      "33:d3": "3 \uf121",
-      "34:d4": "4 \uf1c9",
-      "35:d5": "5 \uf201",
-      "36:d6": "6 \uf111",
-      "37:d7": "7 \uf084",
-      "38:d8": "8 \uf00c",
-      "39:d9": "9 \uf086",
-      "40:d10": "0 \uf04b"
+      "1": "1 \uf120",
+      "2": "2 \uf0ac",
+      "3": "3 \uf201",
+      "4": "4 \uf111",
+      "5": "5 \uf121",
+      "6": "6 \uf1c9",
+      "7": "7 \uf0ac",
+      "8": "8 \uf120",
+      "9": "9 \uf086",
+      "10": "10 \uf00c",
+      "11": "11 \uf084",
+      "12": "12 \uf04b"
     }
   },
 

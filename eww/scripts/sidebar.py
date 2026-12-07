@@ -10,10 +10,8 @@ Aufruf: sidebar.py watch       eww (HUD) und Quickshell neu starten, dann bei
                                die Datei. Laeuft per exec_always, ein neuer
                                Start beendet den alten (PIDFILE).
         sidebar.py next|prev   naechstes/vorheriges Fenster der Tabs fokussieren
-        sidebar.py nudge ID up|down  Fenster in den Tabs verschieben (Mausrad)
-        sidebar.py workspaces apply go|move OUTPUT N CON
-                               Workspace hin / Fenster CON dorthin, ruft die
-                               Befehlsleiste (Super+f)
+        sidebar.py nudge ID|focused up|down  Fenster in den Tabs verschieben
+                               (Mausrad, Super+Shift+h/l)
         sidebar.py selftest
 """
 import configparser
@@ -39,7 +37,7 @@ ICON_DIRS = [os.path.expanduser("~/.local/share/icons"), "/usr/share/icons/hicol
              "/usr/share/icons/Adwaita", "/usr/share/icons/HighContrast"]
 RUN = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
 PIDFILE = os.path.join(RUN, "eww-sidebar.pid")
-STATE = os.path.join(RUN, "sidebar.json")  # {"wins": {output: [...]}, "grid": [...]} fuer Quickshell
+STATE = os.path.join(RUN, "sidebar.json")  # {"wins": {output: [...]}, "grid": [...], "places": {output: Name}, "focus": output} fuer Quickshell
 QS = os.path.expanduser("~/.local/bin/quickshell")
 # Vorschaubilder fuer das Vorschau-Raster (Super+Tab, quickshell/Overview.qml).
 # Sway kann nur Monitore abfotografieren, und Fenster hinter Tabs/auf
@@ -49,10 +47,11 @@ QS = os.path.expanduser("~/.local/bin/quickshell")
 SHOTS = os.path.join(RUN, "win-shots")
 SHOT_EVERY = 3  # Sekunden, hoechstens so oft je Fenster
 OVERVIEW = os.path.join(RUN, "overview.open")  # existiert = Raster offen, snap() pausiert
-AREAS = ["TERMINAL", "BROWSER", "CODE", "CODE 2", "TRADING", "FREI", "TOOLS",
-         "TODOS", "CHAT", "MEDIEN"]  # Workspace-Raster 1-10, siehe CLAUDE.md
-LETTERS = "dsa"  # Monitor-Kuerzel von rechts (Laptop) nach links, siehe collapse()
-BASE = {"a": 10, "s": 20, "d": 30}  # Workspace-Nummer = BASE + N
+# Workspaces 1-12 (Namen "1" … "12"), Startbildschirm 1-4 links, 5-8 Mitte,
+# 9-12 Laptop (sway/config). Codes wie quickshell/nav.js CODES.
+AREAS = ["TERMINAL", "BROWSER", "TRADING", "FREI", "CODE", "CODE 2", "BROWSER 2",
+         "TERMINAL 2", "CHAT", "TODOS", "TOOLS", "MEDIEN"]
+CODES = ["a", "s", "d", "f", "j", "k", "l", "ö", "öa", "ös", "öd", "öf"]
 
 
 def swaymsg(*args):
@@ -154,41 +153,6 @@ def focused_output(tree):
     return next((o["name"] for o in tree.get("nodes", []) if has_focus(o)), None)
 
 
-def collapse(tree):
-    """-> sway-Befehle, damit jeder Workspace das Kuerzel seines Monitors traegt.
-    Kuerzel nach Position, von rechts: d, s, a (1: d, 2: d+s, 3: d+s+a). Ein
-    Workspace mit fremdem Kuerzel bekommt mit gleicher Nummer das des Monitors,
-    auf dem er liegt (s3 -> d3). Faengt Assigns, abgezogene Schirme und den
-    Login ab: sway legt den ersten Workspace je Monitor an, solange noch nicht
-    alle Monitore da sind, und erwischt dabei fremde Kuerzel (a1 auf der Mitte).
-    Die alten Kuerzel u/i/o (bis HL2-v30) gelten als fremd und werden so beim
-    ersten Lauf umbenannt (i3 -> s3). ponytail: uio aus der Regex streichen,
-    sobald keine Session mit alten Namen mehr laeuft.
-    Gibt es den Ziel-Workspace noch nicht, wird umbenannt (bleibt, wo er ist),
-    sonst wandern die Fenster dorthin.
-    ponytail: Steckt man einen Schirm wieder an, wandern die Fenster nicht zurueck."""
-    outs = [o for o in tree.get("nodes", []) if o.get("active")]
-    outs.sort(key=lambda o: o.get("rect", {}).get("x", 0), reverse=True)
-    own = {o["name"]: LETTERS[min(i, len(LETTERS) - 1)] for i, o in enumerate(outs)}
-    names = {ws.get("name") for o in outs for ws in o.get("nodes", [])}
-    cmds = []
-    for o in outs:
-        k = own[o["name"]]
-        for ws in o.get("nodes", []):
-            m = re.fullmatch(r"\d+:([asduio])(\d+)", ws.get("name", ""))
-            if not m or m[1] == k:
-                continue
-            dest = f"{BASE[k] + int(m[2])}:{k}{m[2]}"
-            if dest not in names:
-                cmds.append(f'rename workspace "{ws["name"]}" to "{dest}"')
-                names.add(dest)
-                continue
-            cmds += [f"[con_id={c['id']}] move container to workspace {dest}"
-                     for c in ws.get("nodes", []) + ws.get("floating_nodes", [])]
-            if has_focus(ws):
-                cmds.append(f"workspace {dest}")  # der leere alte verschwindet dann
-    return cmds
-
 
 def step(wins, delta):
     """-> id des Fensters delta Schritte weiter, im Kreis; None bei leerer Liste."""
@@ -214,8 +178,11 @@ def cycle(delta, split=False):
 
 
 def nudge(wid, way):
-    """Fenster wid in der Liste eine Stelle hoch (up) / runter (down)."""
+    """Fenster wid ("focused" = aktives) in der Liste eine Stelle hoch (up) /
+    runter (down); am Ende bleibt es stehen, nie auf einen anderen Monitor."""
     tree = swaymsg("-t", "get_tree")
+    if wid == "focused":
+        wid = next((w["id"] for ws in visible_windows(tree, {}).values() for w in ws if w["focused"]), 0)
     wid = int(wid)
     ids = next((ids for ws in visible_windows(tree, {}).values()
                 if wid in (ids := [w["id"] for w in ws])), [])
@@ -256,49 +223,33 @@ def snap(tree, taken):
                         + "; ".join(cmds) + "; }) >/dev/null 2>&1 &"])
 
 
+def places(tree):
+    """-> {output: "links"|"Mitte"|"Laptop"} der aktiven Bildschirme: eDP = Laptop,
+    externe nach x, der erste links, der letzte Mitte (einer allein = links)."""
+    outs = sorted((o for o in tree.get("nodes", []) if o.get("active")), key=lambda o: o["rect"]["x"])
+    ext = [o["name"] for o in outs if not o["name"].startswith("eDP")]
+    out = {o["name"]: "Laptop" for o in outs if o["name"].startswith("eDP")}
+    for i, name in enumerate(ext):
+        out[name] = "links" if i == 0 else "Mitte"
+    return out
+
+
 def workspace_entries(tree, apps={}, index=None):
-    """Zehn Felder je Monitor, zeilenweise von links nach rechts wie collapse().
-    Mit den Fenstern je Feld; der Watcher schreibt das als "grid" nach STATE,
-    Navigator und Vorschau-Raster in Quickshell lesen es live."""
-    outs = sorted((o for o in tree.get("nodes", []) if o.get("active")),
-                  key=lambda o: o["rect"]["x"])
-    # shortcut: Das Workspace-Schema hat drei Monitore (a/s/d), bei mehr zuerst ws.sh/collapse erweitern.
-    if len(outs) > len(LETTERS):
-        raise ValueError("Das Workspace-Schema unterstuetzt hoechstens drei Bildschirme.")
+    """Workspaces 1-12 mit Fenstern, auch die, die es gerade nicht gibt (output
+    ""). Der Watcher schreibt das als "grid" nach STATE, Befehlsleiste und
+    Vorschau-Raster in Quickshell lesen es live. Andere Namen (99:umbau) fehlen."""
+    where = places(tree)
+    found = {ws.get("name"): (o, ws) for o in tree.get("nodes", []) if o.get("active")
+             for ws in o.get("nodes", [])}
     entries = []
-    for o, letter in zip(outs, LETTERS[:len(outs)][::-1]):
-        workspaces = {ws["name"]: ws for ws in o.get("nodes", [])}
-        for number, area in enumerate(AREAS, 1):
-            name = f"{BASE[letter] + number}:{letter}{number}"
-            ws = workspaces.get(name, {})
-            entries.append({"output": o["name"], "letter": letter, "number": number,
-                            "name": name, "area": area,
-                            "visible": name == o.get("current_workspace"),
-                            "focused": bool(has_focus(ws)),
-                            "wins": [win_entry(w, apps, index) for w in windows(ws)]})
+    for number, (code, area) in enumerate(zip(CODES, AREAS), 1):
+        o, ws = found.get(str(number), ({}, {}))
+        entries.append({"number": number, "code": code, "name": str(number), "area": area,
+                        "output": o.get("name", ""), "place": where.get(o.get("name"), ""),
+                        "visible": bool(ws) and ws.get("name") == o.get("current_workspace"),
+                        "focused": bool(has_focus(ws)),
+                        "wins": [win_entry(w, apps, index) for w in windows(ws)]})
     return entries
-
-
-def apply(action, output, number, con):
-    """Workspace N auf output: hin (go) oder Fenster con dorthin (move, Fokus geht mit)."""
-    if action not in ("go", "move"):
-        raise ValueError("apply erwartet go oder move")
-    target = next((e for e in workspace_entries(swaymsg("-t", "get_tree"))
-                   if e["output"] == output and e["number"] == int(number)), None)
-    if target is None:
-        raise ValueError("Bildschirme haben sich geaendert. Bitte den Navigator neu oeffnen.")
-    name = json.dumps(target["name"])
-    # Neue Workspaces auch bei ausgeschaltetem Laptop auf dem gewaehlten Monitor anlegen.
-    commands = [f'workspace {name} output {json.dumps(output)}',
-                f"workspace --no-auto-back-and-forth {name}" if action == "go" else
-                f"[con_id={int(con)}] move container to workspace {name}"]
-    # nur focus zieht die Maus mit (mouse_warping), workspace nicht
-    commands.append(f"focus output {json.dumps(output)}" if action == "go" else f"[con_id={int(con)}] focus")
-    for command in commands:
-        result = swaymsg(command)
-        if not all(item.get("success") for item in result):
-            raise RuntimeError("; ".join(item.get("error", "Sway-Befehl fehlgeschlagen")
-                                         for item in result if not item.get("success")))
 
 
 def kill_previous():
@@ -330,17 +281,11 @@ def watch():
     last, taken = None, {}
     while True:
         tree = swaymsg("-t", "get_tree")
-        cmds = collapse(tree)
-        if cmds:
-            subprocess.run(["swaymsg", "; ".join(cmds)], capture_output=True)
-            tree = swaymsg("-t", "get_tree")
         snap(tree, taken)
-        wins = visible_windows(tree, apps, index)
-        try:
-            grid = workspace_entries(tree, apps, index)
-        except ValueError:  # mehr als drei Monitore: kein Raster, Tabs laufen weiter
-            grid = []
-        cur = json.dumps({"wins": wins, "grid": grid})
+        cur = json.dumps({"wins": visible_windows(tree, apps, index),
+                          "grid": workspace_entries(tree, apps, index), "places": places(tree),
+                          # Quickshells I3.focusedMonitor bleibt nach "move workspace to output" stehen
+                          "focus": focused_output(tree)})
         if cur != last:
             with open(STATE + ".tmp", "w") as f:
                 f.write(cur)
@@ -385,81 +330,37 @@ def selftest():
     assert step(w["DP-7"], 1) == 3 and step(w["DP-7"], -1) == 1
     assert step(w["DP-7"][:2], 1) == 1  # im Kreis
     assert step([], 1) is None
-    out = lambda name, x, *ws: {"type": "output", "name": name, "active": True,
-                                "rect": {"x": x}, "nodes": list(ws)}
-    lap = lambda *ws: {"nodes": [{"type": "output", "name": "__i3", "nodes": []},
-                                 out("eDP-1", 3840, *ws)]}
-    assert collapse(lap({"name": "11:a1", "nodes": [], "focused": True})) == \
-        ['rename workspace "11:a1" to "31:d1"']
-    assert collapse(lap({"name": "31:d1", "nodes": [con(1, "a")]})) == []
-    # Ziel gibt es schon -> Fenster wandern
-    assert collapse(lap({"name": "33:d3", "nodes": []}, {"name": "23:s3", "nodes": [con(1, "a")]})) == \
-        ["[con_id=1] move container to workspace 33:d3"]
-    # Login: a1 auf der Mitte, a3 auf dem Laptop (drei Monitore)
-    three = {"nodes": [out("HDMI-A-1", 0, {"name": "11:a1", "nodes": []}),
-                       out("DP-7", 1920, {"name": "12:a2", "nodes": []}),
-                       out("eDP-1", 3840, {"name": "13:a3", "nodes": []})]}
-    assert collapse(three) == ['rename workspace "13:a3" to "33:d3"',
-                               'rename workspace "12:a2" to "22:s2"']
-    # zwei Monitore: a wird s in der Mitte, d auf dem Laptop
-    two = {"nodes": [out("DP-7", 1920, {"name": "11:a1", "nodes": [con(1, "a")]}),
-                     out("eDP-1", 3840, {"name": "31:d1", "nodes": []})]}
-    assert collapse(two) == ['rename workspace "11:a1" to "21:s1"']
-    # Migration der alten Namen bis HL2-v30: u/i/o -> a/s/d am gleichen Platz
-    old = {"nodes": [out("HDMI-A-1", 0, {"name": "11:u1", "nodes": [con(1, "a")]}),
-                     out("DP-7", 1920, {"name": "23:i3", "nodes": [con(2, "b")]},
-                         {"name": "23:s3", "nodes": [con(3, "c")]}),
-                     out("eDP-1", 3840, {"name": "40:o10", "nodes": [], "focused": True})]}
-    assert collapse(old) == ['rename workspace "40:o10" to "40:d10"',
-                             "[con_id=2] move container to workspace 23:s3",
-                             'rename workspace "11:u1" to "11:a1"']
-    grid = workspace_entries(three)
-    assert len(grid) == 30
-    assert [grid[i]["name"] for i in (0, 9, 10, 20, 29)] == \
-        ["11:a1", "20:a10", "21:s1", "31:d1", "40:d10"]
-    assert [e["name"] for e in workspace_entries(two)][::10] == ["21:s1", "31:d1"]
-    solo = lap({"name": "31:d1", "focused": True, "nodes": [con(1, "a")],
-                "floating_nodes": [con(2, "b")]})
-    solo["nodes"][1]["current_workspace"] = "31:d1"
-    assert len(workspace_entries(solo)) == 10
-    cell = workspace_entries(solo, apps, index)[0]
-    assert (cell["name"], cell["letter"], cell["area"], cell["visible"], cell["focused"]) == \
-        ("31:d1", "d", "TERMINAL", True, True)
-    assert [w["id"] for w in cell["wins"]] == [1, 2]
-    assert workspace_entries(solo)[-1]["wins"] == []
-    assert workspace_entries({"nodes": []}) == []
+    out = lambda name, x, cur, *ws: {"type": "output", "name": name, "active": True,
+                                     "rect": {"x": x}, "current_workspace": cur, "nodes": list(ws)}
+    three = {"nodes": [{"type": "output", "name": "__i3", "nodes": []},
+                       out("HDMI-A-1", 0, "1", {"name": "1", "nodes": [con(1, "a")]}),
+                       out("DP-7", 1920, "9", {"name": "5", "nodes": []},
+                           {"name": "9", "nodes": [con(2, "code", True)]}),
+                       out("eDP-1", 3840, "99:umbau", {"name": "99:umbau", "nodes": []})]}
+    assert places(three) == {"HDMI-A-1": "links", "DP-7": "Mitte", "eDP-1": "Laptop"}
+    assert places({"nodes": [out("DP-7", 0, ""), out("eDP-1", 1920, "")]}) == {"DP-7": "links", "eDP-1": "Laptop"}
+    grid = workspace_entries(three, apps, index)
+    assert [e["number"] for e in grid] == list(range(1, 13))
+    assert [e["code"] for e in grid] == "a s d f j k l ö öa ös öd öf".split()
+    g1, g5, g9, g12 = grid[0], grid[4], grid[8], grid[11]
+    assert (g1["output"], g1["place"], g1["visible"], g1["area"]) == ("HDMI-A-1", "links", True, "TERMINAL")
+    assert (g5["output"], g5["visible"], g5["wins"]) == ("DP-7", False, [])
+    # 9 liegt verschoben in der Mitte (nicht auf dem Startbildschirm), fokussiert
+    assert (g9["place"], g9["visible"], g9["focused"], g9["wins"][0]["name"]) == \
+        ("Mitte", True, True, "Visual Studio Code")
+    assert (g12["output"], g12["place"], g12["visible"], g12["wins"]) == ("", "", False, [])
+    assert len(workspace_entries({"nodes": []})) == 12
+    # nudge "focused": aktives Fenster tauschen, am Rand stehen bleiben
     from unittest.mock import patch
-    ok = [{"success": True}]
-    with patch(__name__ + ".swaymsg", side_effect=[solo, ok, ok, ok]) as ipc:
-        apply("move", "eDP-1", "5", "1")
-        assert [c.args for c in ipc.call_args_list[2:]] == \
-            [('[con_id=1] move container to workspace "35:d5"',), ('[con_id=1] focus',)]
-    with patch(__name__ + ".swaymsg", side_effect=[solo, ok, ok, ok]) as ipc:
-        apply("go", "eDP-1", "10", "0")
-        assert [c.args for c in ipc.call_args_list[1:]] == \
-            [('workspace "40:d10" output "eDP-1"',), ('workspace --no-auto-back-and-forth "40:d10"',),
-             ('focus output "eDP-1"',)]
-    # Ein abgezogener Monitor und ein Sway-Fehler brechen ab.
-    for replies, error in [([{"nodes": []}], ValueError),
-                           ([solo, [{"success": False, "error": "test"}]], RuntimeError)]:
-        with patch(__name__ + ".swaymsg", side_effect=replies):
-            try:
-                apply("move", "eDP-1", "7", "1")
-            except error:
-                pass
-            else:
-                raise AssertionError("Workspace-Aktion trotz Fehler ausgefuehrt")
+    tabs = {"nodes": [out("eDP-1", 0, "1", {"name": "1", "nodes": [con(1, "a"), con(2, "b", True)]})]}
+    with patch(__name__ + ".swaymsg", return_value=tabs), patch("subprocess.run") as run:
+        nudge("focused", "up")
+        nudge("focused", "down")
+        assert [c.args[0][1] for c in run.call_args_list] == ["[con_id=2] swap container with con_id 1"]
     print("ok")
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "workspaces":
-        try:
-            apply(*sys.argv[3:7])
-        except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
-            subprocess.run(["notify-send", "Befehlsleiste", str(error)])
-            sys.exit(str(error))
-        sys.exit(0)
     {"watch": watch, "next": lambda: cycle(1), "prev": lambda: cycle(-1),
      "split-next": lambda: cycle(1, True), "split-prev": lambda: cycle(-1, True),
      "nudge": lambda: nudge(sys.argv[2], sys.argv[3]),

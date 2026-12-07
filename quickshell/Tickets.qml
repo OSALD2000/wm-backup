@@ -29,7 +29,8 @@ Scope {
     property bool open: false
     property string output: ""
     // I3 gleich beim Laden verbinden: sonst ist focusedMonitor beim ersten Oeffnen noch leer
-    readonly property string focused: I3.focusedMonitor ? I3.focusedMonitor.name : ""
+    // aus sidebar.json: I3.focusedMonitor bleibt nach "move workspace to output" stehen
+    readonly property string focused: shell.state.focus || (I3.focusedMonitor ? I3.focusedMonitor.name : "")
     // Fokus auf anderem Monitor (Klick, Super+j/k): zu, sonst haelt der exklusive
     // Tastaturfokus alle Tasten fest und das Fenster dort bekommt keine
     onFocusedChanged: if (open && focused !== output) hide()
@@ -235,8 +236,11 @@ Scope {
         errFade.stop(); errLine.opacity = 1
         errShake.restart(); errTimer.restart()
     }
+    property int prev: 0   // aktives Fenster beim Oeffnen, dismiss() gibt ihm den Fokus zurueck
     function show() {
         output = focused
+        prev = 0
+        for (const o in shell.state.wins || {}) for (const w of shell.state.wins[o]) if (w.focused) prev = w.id
         detail = false; editing = ""; pointer = null
         fix()
         open = true
@@ -251,6 +255,12 @@ Scope {
         if (err.startsWith("Nochmal Entf")) err = ""
         if (dragKey) { dragKey = ""; flyKey = "" }
         introAnim.stop(); outroAnim.restart()
+    }
+    // Esc / ✕ / Klick daneben: zu und den Fokus ausdruecklich zurueckgeben
+    // (sonst blieb Chrome manchmal ohne Tastatur)
+    function dismiss() {
+        hide()
+        if (prev) I3.dispatch(`[con_id=${prev}] focus`)
     }
     // Hover waehlt nur bei echter Mausbewegung: Karten, die unter den
     // stillstehenden Zeiger rutschen, nehmen die Auswahl nicht weg
@@ -279,7 +289,7 @@ Scope {
         case "H": if (t) moveTo(t.key, statuses[col - 1]); break
         case "L": if (t) moveTo(t.key, statuses[col + 1]); break
         case "Return": if (t) detail = true; break
-        case "Escape": if (detail) detail = false; else hide(); break
+        case "Escape": if (detail) detail = false; else dismiss(); break
         case "n": detail = false; edit("new", ""); break
         case "e": if (t) edit("title", t.title); break
         case "t": if (t) edit("labels", t.labels.join(" ")); break
@@ -447,9 +457,9 @@ Scope {
 
     IpcHandler {
         target: "tickets"
-        function toggle(): void { if (tix.open) tix.hide(); else tix.show() }
+        function toggle(): void { if (tix.open) tix.dismiss(); else tix.show() }
         function open(): void { tix.show() }
-        function close(): void { tix.hide() }
+        function close(): void { tix.dismiss() }
         function press(name: string): void { tix.handle(name) }
         function type(text: string): void { tix.text = text }
         function info(): string {
@@ -476,7 +486,7 @@ Scope {
             anchors.fill: parent
             color: Qt.alpha(tix.shell.bg, 0.72)
             opacity: tix.stage(0, 160)
-            MouseArea { anchors.fill: parent; onClicked: tix.hide() }
+            MouseArea { anchors.fill: parent; onClicked: tix.dismiss() }
         }
 
         Rectangle {
@@ -641,7 +651,7 @@ Scope {
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                     shell: tix.shell
                     label: "✕"
-                    onHit: tix.hide()
+                    onHit: tix.dismiss()
                 }
             }
 

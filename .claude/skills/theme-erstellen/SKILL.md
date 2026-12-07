@@ -44,13 +44,13 @@ S=.claude/skills/theme-switch/scripts/theme.sh
 
 ### 3. Design festlegen
 Die **Bedienung ist fest** (Abschnitt "Standard-Bedienung" in `CLAUDE.md`:
-Workspaces a/s/d mit 1-10, Super+q/Shift+z, Mausrad kippen = Super+q (Super+Kippen frei; nur die Maus per `--input-device=$tiltmouse`, nicht das Touchpad), Vollbild Super+Ctrl+f, Hilfe-Panel,
-Befehlsleiste unter der waybar (Quickshell `CommandBar.qml`: Tabs links, Kommandozeile rechts, Super+f, `nav.js` `[m] [b+a/s/d] [w+a…ö] [Fenstercode]`, Befehle `#all`/`#split`/`#reset`/`#close`/`#only`/`#clear`/`#full`/`#back`/`#open`/`#park`/`#note`/`#ticket` aus `commands/commands.json` + `commands/win.py`, Trainer `tools/nav-trainer.html`; `sidebar.py workspaces apply`; nur Farben/Schrift ueber `root` in `shell.qml` anpassen),
+12 Workspaces mit Startbildschirm (1-4 links, 5-8 Mitte, 9-12 Laptop), Super+1…0/ß/´, Super+h/l Fokus, Super+j/k Bildschirm (Shift = Fenster, Ctrl = Workspace mit), Super+q/Shift+z, Mausrad kippen = Super+q (Super+Kippen frei; nur die Maus per `--input-device=$tiltmouse`, nicht das Touchpad), Vollbild Super+Ctrl+f, Hilfe-Panel,
+Befehlsleiste unter der waybar (Quickshell `CommandBar.qml`: Tabs links, Kommandozeile rechts, Super+f, `nav.js` `[m] <Workspace-Code>` (`a s d f j k l ö`, `öa ös öd öf`), Befehle `#all`/`#split`/`#reset`/`#close`/`#only`/`#clear`/`#full`/`#back`/`#ws`/`#open`/`#park`/`#note`/`#ticket`/`#journal` aus `commands/commands.json` + `commands/win.py`; `sway/scripts/ws.sh`; nur Farben/Schrift ueber `root` in `shell.qml` anpassen),
 unsichtbare Tab-Zeile, Vorschau Super+Tab (Quickshell `Overview.qml`, `/` Filter, Entf schliesst), Ticket-Board Super+m (Quickshell `Tickets.qml`), Konsole Super+Shift+Tab (cool-retro-term),
 Zwischenablage Super+Shift+V, Pickup-Popups unten rechts,
-waybar mit Nummer vor dem Icon und hervorgehobenem Workspace auf jedem Monitor, daneben Fensterzahl + Symbol
+waybar mit Nummer vor dem Icon und hervorgehobenem Workspace auf jedem Monitor
 Boersenuhr `custom/market` und Agenten `custom/agents`,
-Trading-Journal Super+Ctrl+j, Schnellnotiz Super+Ctrl+n, Ticket-Schnelleingabe Super+Ctrl+m, Agenten-Panel Super+c, Agenten-Tafel Super+g, Session parken Super+Ctrl+p / zurueck Super+Ctrl+Shift+p). Das gilt fuer jedes
+Trading-Journal `#journal`, Schnellnotiz Super+Ctrl+n, Ticket-Schnelleingabe Super+Ctrl+m, Agenten-Panel Super+c, Agenten-Tafel Super+g, Session parken Super+Ctrl+p / zurueck Super+Ctrl+Shift+p). Das gilt fuer jedes
 Theme, nicht nur HL2. Ein Theme aendert nur den Look. Soll davon etwas
 anders werden, erst mit dem User klaeren und danach `CLAUDE.md` nachziehen.
 Kommt ein neuer Baustein dazu, in `CLAUDE.md`/`AGENTS.md` unter
@@ -95,11 +95,11 @@ Konventionen aus den bisherigen Themes, die sich bewaehrt haben:
 - eww startet nur ueber `exec_always … sidebar.py watch`; der Watcher oeffnet
   `hud-left hud-right` in `watch()`. Braucht das Theme andere Dauer-Fenster,
   dort eintragen, keine zweite `eww open`-Zeile (zwei Starts = zwei Daemons).
-  Der Watcher klappt auch Workspaces ohne eigenen Monitor ein (`collapse()`,
-  1 Monitor = nur d, 2 = d+s) und benennt Workspaces mit fremdem Kuerzel um: `sidebar.py` unveraendert uebernehmen.
+  Der Watcher schreibt auch `grid`, `places` und `focus` nach `sidebar.json`
+  (Befehlsleiste, Vorschau, Ticket-Board lesen das): `sidebar.py` unveraendert uebernehmen.
 - Befehlsleiste und Super+N gemeinsam uebernehmen; Grammatik, Codes und Befehls-Vertrag
   stehen unter "Befehlsleiste" in `CLAUDE.md`. `nav.js` und `commands/` nie je Theme aendern
-  (Trainer und Test haengen dran).
+  (`tests/nav.cjs` haengt dran).
 - Die Bausteine der Standard-Bedienung mit umfaerben, nicht weglassen:
   Befehlsleiste, `info`, die waybar-Workspaces (Nummer + Icon, `button.visible`
   wie `button.focused`), `custom/market` (Klassen `active`/`idle`/`closed`), `custom/agents` (Klassen `busy`/`idle`/`new`/`none`), die swaync-Popups (Pickups
@@ -107,8 +107,8 @@ Konventionen aus den bisherigen Themes, die sich bewaehrt haben:
   Zwischenablage-Menue `clip.sh`, die Eingabezeile `ask.sh` (Journal, Schnellnotiz, Ticket-Schnelleingabe, Session parken), das Vorschau-Raster (Quickshell `Overview.qml`, Farben oben in `shell.qml`), die Befehlsleiste (Quickshell `CommandBar.qml`, Farben oben in `shell.qml`), die
   Ticket-Board (Quickshell `Tickets.qml`/`TicketCard.qml`/`TicketDetail.qml`/`Chip.qml`: Farben ueber `root` in `shell.qml` inkl. `warn`, `ticket.py` unveraendert), das Agenten-Panel (eww `agents` + Tafel `agents-board`, `.ag-*`), das Journal-Panel (eww `journal`, `.jr-*` + `.ms-*`, `sway/scripts/journal.py`) die Konsole (cool-retro-term, eigenes `profile.json` in den Farben des
   Themes) und Zellij (`zellij/config.kdl`, Block `themes`, `#zj` in der Befehlsleiste). Nach dem Umbau alle einmal ausprobieren:
-  `notify-send`, Befehlsleiste (Tabs mit Code unter der waybar auf jedem Monitor, Klick/Mittelklick, Super+f: `Sf` + Enter wechselt, `As3` springt sofort, `mAf` verschiebt sofort mit Fokus, rechts steht was Enter taete, falsche Taste wackelt rot, Klick auf anderen Monitor schliesst, `#all` Baum, `#split 1,2` geteilter Tab mit Unterstreichung, `#reset`, `#c` + Tab ergaenzt/blaettert, Claude-Fenster als `✳ Claude` mit Status, `#all claude` sucht, Esc zu; `win.py selftest`; `node tests/nav.cjs`), Super+Shift+V, Super+Tab (Bilder da, `/` filtert, Entf schliesst ein Fenster, Enter springt), Super+m (Ticket mit `'` anlegen, H/L schieben, fuenftes In Arbeit je Projekt prallt ab, Detail, Obsidian oeffnen, Drag & Drop), Super+Shift+Tab,
-  Super+Ctrl+m, Super+Ctrl+j (Eintrag im Obsidian-Journal, Esc verwirft), Super+Ctrl+n (Notiz geht in Obsidian auf), Super+c (j/k, Enter springt, Esc zu, Mode wieder `default`), Super+g (Chats live nebeneinander, Spalten voll, nichts laeuft unten raus).
+  `notify-send`, Befehlsleiste (Tabs unter der waybar auf jedem Monitor, Klick/Mittelklick, Super+f: `öa` springt sofort auf 9, `ö` + Enter auf 8, `mj` verschiebt sofort mit Fokus, rechts steht was Enter taete, falsche Taste wackelt rot, Esc gibt den Fokus zurueck, Klick auf anderen Monitor schliesst, `#` zeigt Tab-Nummern, `#ws > laptop` schiebt den Workspace, `#all` Baum, `#split 1,2` geteilter Tab mit Unterstreichung, `#reset`, `#c` + Tab ergaenzt/blaettert, Claude-Fenster als `✳ Claude` mit Status, `#all claude` sucht, Esc zu; `win.py selftest`; `node tests/nav.cjs`), Super+Shift+V, Super+Tab (Bilder da, `/` filtert, Entf schliesst ein Fenster, Enter springt), Super+m (Ticket mit `'` anlegen, H/L schieben, fuenftes In Arbeit je Projekt prallt ab, Detail, Obsidian oeffnen, Drag & Drop), Super+Shift+Tab,
+  Super+Ctrl+m, `#journal` (Eintrag im Obsidian-Journal, Esc verwirft), Super+ß/´ (Workspace 11/12), Super+Ctrl+j/k (Workspace wandert mit Fokus), Super+Ctrl+n (Notiz geht in Obsidian auf), Super+c (j/k, Enter springt, Esc zu, Mode wieder `default`), Super+g (Chats live nebeneinander, Spalten voll, nichts laeuft unten raus).
 - Seit HL2-v24: IPv6-Modul aus der Leiste lassen, konstante Workspace-Breiten
   und kurze Farbuebergaenge erhalten.
 - Aendern sich Binds oder Assigns, das Hilfe-Panel `info` in `eww.yuck`

@@ -1,14 +1,15 @@
 // Befehlsleiste (ersetzt Fensterliste links und Navigator-Overlay): je Bildschirm
 // eine Leiste direkt unter der waybar, volle Breite, immer sichtbar.
-// Links die Tabs = Fenster des sichtbaren Workspaces ("wins" aus sidebar.json)
-// mit Code (nav.js), Klick fokussiert, Mittelklick schliesst, Mausrad sortiert
-// (sidebar.py nudge), Hover = voller Titel. Rechts die Kommandozeile.
+// Links die Tabs = Fenster des sichtbaren Workspaces ("wins" aus sidebar.json),
+// Klick fokussiert, Mittelklick schliesst, Mausrad sortiert (sidebar.py nudge),
+// Hover = voller Titel; beim Tippen von "#" stehen Tab-Nummern daran (Argumente
+// fuer #split/#close/#only). Rechts die Kommandozeile.
 // Ebene "bottom" + exclusiveZone: sway setzt die waybar (top) zuerst, die Leiste
 // landet darunter. Tastatur bekommt eine Leiste auf "bottom" unter sway nicht,
 // deshalb oeffnet Super+f (`quickshell ipc call bar toggle`) ein Overlay mit
 // exklusivem Fokus, das genau ueber dem Eingabefeld liegt, samt Liste darunter.
-// Eingabe = nav.js: Codes wie `3`, `f3`, `Sf3`, `mAf` (eindeutig = sofort, sonst
-// Enter: `f`, `S`, `mA`), Befehle
+// Eingabe = nav.js: Workspace-Codes `a` … `ö`, `öa` … `öf` = 1-12, `m` davor =
+// aktives Fenster dorthin (eindeutig = sofort, nur `ö` mit Enter), Befehle
 // `#wort arg …` mit Enter aus commands/commands.json (Tab ergaenzt den Namen):
 //   {"name": {"help": "...", "exec": ["skript", ...]}}  exec[0] = Datei in
 //     commands/, "~/…" oder absoluter Pfad; Woerter nach #name als Argumente
@@ -16,7 +17,9 @@
 //     Stands (context()). stdout = {"notify": "Text"} oder Klartext (erste
 //     Zeile), Exit != 0 = Fehler (letzte stderr-Zeile) -> Meldung in der Leiste.
 //   {"name": {"help": "...", "builtin": "tree"}}  kann nur die Leiste (#all).
-// Daten beim Oeffnen eingefroren ("grid"): Codes bleiben stabil.
+// Daten beim Oeffnen eingefroren ("grid", Tabs): Tab-Nummern bleiben stabil.
+// Esc / Klick daneben geben den Fokus ausdruecklich an das vorher aktive Fenster
+// zurueck (sonst blieb Chrome manchmal ohne Tastatur).
 // Laeuft in einem Fenster eine Claude-/Codex-Session (agents.json von
 // eww/scripts/agents.py, Feld "con" = sway-Fenster), zeigen Tabs, Liste und
 // Baum statt "Alacritty" Zeichen, Werkzeug, Session-Titel und Status (look()).
@@ -38,6 +41,7 @@ Scope {
     readonly property int waybarH: 30        // = "height" in waybar/config.jsonc
     readonly property int inputW: 340
     readonly property string dir: Quickshell.env("HOME") + "/.config/quickshell/commands"
+    readonly property string ws: Quickshell.env("HOME") + "/.config/sway/scripts/ws.sh"
     property var cmds: ({})
 
     property bool open: false
@@ -45,12 +49,14 @@ Scope {
     property string output: ""
     // Fokus auf anderem Monitor (Klick, Super+j/k): zu, sonst haelt der exklusive
     // Tastaturfokus alle Tasten fest und das Fenster dort (Chrome) bekommt keine
-    readonly property string focused: I3.focusedMonitor ? I3.focusedMonitor.name : ""
+    // aus sidebar.json: I3.focusedMonitor bleibt nach "move workspace to output" stehen
+    readonly property string focused: shell.state.focus || (I3.focusedMonitor ? I3.focusedMonitor.name : "")
     onFocusedChanged: if (open && focused !== output) hide()
     property string typed: ""
     property var tabHits: []                 // Tab blaettert gerade durch diese Befehle
     property int tabIdx: -1
     property var snap: []                    // "grid" beim Oeffnen
+    property var tabsSnap: []                // Tabs dieses Bildschirms beim Oeffnen
     property int con: 0                      // aktives Fenster beim Oeffnen (fuer m)
     property var msg: ({ text: "", warn: false, output: "" })
     property string treeFilter: ""           // "#all text": Suchtext, klein geschrieben
@@ -78,25 +84,22 @@ Scope {
         }
     }
 
+    // #all: Workspaces je Bildschirm, links -> Mitte -> Laptop; nicht vorhandene fehlen
     readonly property var rows: {
-        const out = []
-        for (let i = 0; i < snap.length; i += 10) out.push(snap.slice(i, i + 10))
-        return out
+        const order = ["links", "Mitte", "Laptop", ""], out = []
+        for (const c of snap) {
+            if (!c.output) continue
+            let row = out.find(r => r[0].output === c.output)
+            if (!row) { row = []; out.push(row) }
+            row.push(c)
+        }
+        return out.sort((a, b) => order.indexOf(a[0].place) - order.indexOf(b[0].place))
     }
-    readonly property string here: (snap.find(c => c.output === output) || {}).letter || "d"
-    readonly property var ctx: ({
-        screens: rows.map(r => r[0].letter).join(""),
-        here: here,
-        wins: (s, w) => (cell(s, w) || {}).wins || []
-    })
-    readonly property var r: Nav.decode(typed, ctx)
-    readonly property string target: r.screen || here
-    readonly property bool local: r.cmd === null && !r.screen && !r.ws   // Tabs der Leiste gemeint
-    readonly property var list: ctx.wins(target, r.ws)
+    readonly property var r: Nav.decode(typed)
+    readonly property bool numbers: r.cmd !== null      // "#": Tab-Nummern zeigen
+    readonly property var list: (cell(r.ws) || {}).wins || []
 
-    function cell(s, w) { return snap.find(c => c.letter === s && (w ? c.number === w : c.visible)) }
-    function visibleNr(s) { return (cell(s, 0) || {}).number || 0 }
-    function hit(c) { return r.code !== "" && c.indexOf(r.code) === 0 }
+    function cell(n) { return snap.find(c => c.number === n) }
     // Anzeige eines Fensters: mit Agenten-Session Zeichen + Werkzeug + Session-Titel
     // + Status (⚙ arbeitet, ✓ bereit), sonst App-Name + Fenstertitel
     function look(w) {
@@ -108,74 +111,77 @@ Scope {
     function matches(w, c) {
         if (!treeFilter) return true
         const L = look(w), a = L.agent || {}
-        return [w.name, w.title, L.name, L.title, a.cwd || "", a.tool || "", c.area, c.letter + (c.number % 10)]
+        return [w.name, w.title, L.name, L.title, a.cwd || "", a.tool || "", c.area, c.code, String(c.number)]
                .join(" ").toLowerCase().indexOf(treeFilter) >= 0
     }
 
-    // Zeilen der Liste unter dem Eingabefeld: {key, label, icons, head, hit, dim, act}
+    // Zeilen der Liste unter dem Eingabefeld: {key, label, icons, head, hit, act}
     readonly property var drop: {
-        const NAMES = { a: "links", s: "Mitte", d: "Laptop" }
-        const winRow = (w, i, s, ws) => {
-            const key = tree ? Nav.route(s, ws, i, here, visibleNr(s)) : Nav.code(i)
-            // im Baum zaehlt der ganze getippte Befehl, sonst nur der Fenstercode
-            const t = tree ? typed : r.code
+        const winRow = w => {
             const L = look(w)
-            return { key: key, label: (L.glyph ? L.glyph + "  " : "") + L.name + "  ·  " + L.title + (L.mark ? "  " + L.mark : ""),
-                     icons: L.glyph ? [] : [w.icon],
-                     hit: t !== "" && key.indexOf(t) === 0, dim: t !== "" && key.indexOf(t) !== 0, act: { win: w.id } }
+            return { key: "", label: (L.glyph ? L.glyph + "  " : "") + L.name + "  ·  " + L.title + (L.mark ? "  " + L.mark : ""),
+                     icons: L.glyph ? [] : [w.icon], act: { win: w.id } }
         }
+        const head = c => ({ head: true, key: "  " + c.code, act: { go: c },
+                             label: (c.visible ? "● " : "") + c.number + " " + c.area + (c.place ? "  ·  " + c.place : "") })
         if (r.cmd !== null) {
             const p = Nav.parse(r.cmd)
             const names = tabHits.length ? tabHits : Object.keys(cmds).filter(n => n.indexOf(p.name) === 0).sort()
             return names.map(n => ({ key: "#" + n, label: cmds[n].help || "", hit: n === p.name, act: { cmd: n } }))
         }
         if (tree) {
-            // Code bleibt der Platz im Workspace, auch wenn der Filter Fenster ausblendet
             const out = []
             for (const row of rows) {
-                const s = row[0].letter, part = []
+                const part = []
                 for (const c of row) {
-                    const hits = c.wins.map((w, i) => matches(w, c) ? winRow(w, i, s, c.number) : null)
-                                       .filter(x => x)
-                    if (!hits.length) continue
-                    part.push({ head: true, key: "  " + Nav.KEYS[c.number - 1],
-                                label: (c.visible ? "● " : "") + (c.number % 10) + " " + c.area, act: { go: c } }, ...hits)
+                    const hits = c.wins.filter(w => matches(w, c)).map(winRow)
+                    if (hits.length) part.push(head(c), ...hits)
                 }
-                if (part.length) out.push({ head: true, key: s.toUpperCase(), label: NAMES[s] + "  ·  " + row[0].output }, ...part)
+                if (part.length) out.push({ head: true, key: row[0].place || "?", label: row[0].output }, ...part)
             }
             if (!out.length) out.push({ head: true, key: "", label: "keine Treffer fuer \"" + treeFilter + "\"" })
             return out
         }
-        if (r.screen || r.ws)
-            return list.map((w, i) => winRow(w, i, target, r.ws || visibleNr(target)))
+        // getippter Workspace: was dort liegt (leer = entsteht auf dem Startbildschirm)
+        if (r.ws) {
+            const c = cell(r.ws)
+            return c ? [head(c), ...(c.wins.length ? c.wins.map(winRow) : [{ key: "", label: "leer" }])] : []
+        }
         return []
     }
 
     function show() {
         output = focused
         snap = JSON.parse(JSON.stringify(shell.state.grid || []))
+        tabsSnap = JSON.parse(JSON.stringify((shell.state.wins || {})[output] || []))
         con = 0
-        for (const c of snap) for (const w of c.wins || []) if (w.focused) con = w.id
+        for (const o in shell.state.wins || {}) for (const w of shell.state.wins[o]) if (w.focused) con = w.id
         typed = ""; tree = false; treeFilter = ""
         open = true
         keys.forceActiveFocus()
     }
     function hide() { open = false; tree = false; typed = ""; treeFilter = "" }
-    // Stand fuer Befehls-Skripte: Tabs des sichtbaren Workspaces hier (mit Code)
-    // und alle Workspaces, wie beim Tippen zu sehen
+    // Esc / Klick daneben: zu und den Fokus ausdruecklich zurueckgeben
+    function dismiss() {
+        const id = con
+        hide()
+        if (id) I3.dispatch(`[con_id=${id}] focus`)
+    }
+    // Stand fuer Befehls-Skripte: Tabs dieses Bildschirms (code = Tab-Nummer),
+    // alle Workspaces und die Namen der Bildschirme, wie beim Tippen zu sehen
     function context() {
-        return { output: output, here: here, con: con, screens: ctx.screens,
-                 tabs: ctx.wins(here, 0).map((w, i) => ({ code: Nav.code(i), id: w.id, name: w.name, title: w.title })),
-                 grid: snap.map(c => ({ output: c.output, letter: c.letter, number: c.number, name: c.name,
+        return { output: output, con: con, places: shell.state.places || {},
+                 tabs: tabsSnap.map((w, i) => ({ code: String(i + 1), id: w.id, name: w.name, title: w.title })),
+                 grid: snap.map(c => ({ output: c.output, place: c.place, number: c.number, code: c.code, name: c.name,
                                         area: c.area, visible: c.visible, wins: c.wins.map(w => ({ id: w.id, name: w.name })) })) }
     }
     function say(text, warn) { msg = { text: text, warn: !!warn, output: output }; msgTimer.restart() }
     function reject() { shake.restart() }
 
-    function apply(action, c) {
-        if (!c || (action === "move" && !con)) return
-        Quickshell.execDetached([shell.sidebar, "workspaces", "apply", action, c.output,
-                                 String(c.number), String(con)])
+    // Workspace n: hin / aktives Fenster dorthin (Fokus geht mit), sway/scripts/ws.sh
+    function apply(action, n) {
+        if (!n || (action === "move" && !con)) return
+        Quickshell.execDetached(action === "move" ? [ws, "move", String(n), String(con)] : [ws, "go", String(n)])
     }
     function focusWin(id) {
         if (id) I3.dispatch(`[con_id=${id}] focus`)
@@ -183,7 +189,7 @@ Scope {
     }
     function key(ch) {
         if (typed === "" && ch === "m" && !con) return reject()  // nichts zum Verschieben
-        if (Nav.decode(typed + ch, ctx).error) return reject()
+        if (Nav.decode(typed + ch).error) return reject()
         typed += ch
         if (Nav.now(r)) enter()                              // eindeutig: ohne Enter
     }
@@ -193,12 +199,9 @@ Scope {
             return first ? focusWin(first.act.win) : reject()
         }
         const e = Nav.enter(r)
-        if (e === "win") focusWin((list[r.match] || {}).id)
-        else if (e === "go") { apply("go", cell(target, r.ws)); hide() }
-        else if (e === "output") { I3.dispatch(`focus output ${JSON.stringify(cell(target, 0).output)}`); hide() }
-        else if (e === "move") { apply("move", cell(target, r.ws)); hide() }
+        if (e === "go" || e === "move") { apply(e, r.ws); hide() }
         else if (e === "cmd") run(Nav.parse(r.cmd))
-        else if (e === "close") hide()
+        else if (e === "close") dismiss()
         else reject()
     }
     function run(p) {
@@ -215,8 +218,7 @@ Scope {
     }
     function click(act) {
         if (act.win) focusWin(act.win)
-        else if (act.go) { apply(r.move ? "move" : "go", act.go); hide() }
-        else if (act.output) { I3.dispatch(`focus output ${JSON.stringify(act.output)}`); hide() }
+        else if (act.go) { apply(r.move ? "move" : "go", act.go.number); hide() }
         else if (act.cmd) { typed = "#" + act.cmd; keys.forceActiveFocus() }
     }
     // Tab / Shift+Tab: Befehlsnamen ergaenzen (nav.js complete), ergaenzt das
@@ -237,12 +239,12 @@ Scope {
         if (name !== "Tab" && name !== "Backtab") { tabHits = []; tabIdx = -1 }
         if (name === "Tab") tab(1)
         else if (name === "Backtab") tab(-1)
-        else if (name === "Escape") hide()
+        else if (name === "Escape") dismiss()
         else if (name === "Return") enter()
         else if (name === "Backspace") typed = typed.slice(0, -1)
         else if (text && text.length === 1) {
             if (r.cmd !== null) typed += text          // Befehl: Text so, wie getippt
-            else key(text)                             // gross = Bildschirm, klein = Workspace
+            else key(text)                             // Workspace-Code bzw. m
         } else return false
         return true
     }
@@ -274,14 +276,14 @@ Scope {
 
     IpcHandler {
         target: "bar"
-        function toggle(): void { if (cb.open) cb.hide(); else cb.show() }
+        function toggle(): void { if (cb.open) cb.dismiss(); else cb.show() }
         function open(): void { cb.show() }
-        function close(): void { cb.hide() }
+        function close(): void { cb.dismiss() }
         function type(text: string): void { for (const c of text) cb.handle("", c) }
         function press(name: string): void { cb.handle(name, "") }
         function info(): string {
             return JSON.stringify({ open: cb.open, tree: cb.tree, typed: cb.typed, output: cb.output,
-                                    con: cb.con, here: cb.here, decode: cb.r, drop: cb.drop.length, msg: cb.msg })
+                                    con: cb.con, decode: cb.r, drop: cb.drop.length, msg: cb.msg })
         }
     }
 
@@ -294,7 +296,7 @@ Scope {
             required property var modelData
             readonly property var wins: cb.shell.state.wins[modelData.name] || []
             readonly property int active: wins.findIndex(w => w.active)
-            readonly property bool typing: cb.open && cb.output === modelData.name && cb.local
+            readonly property bool typing: cb.open && cb.output === modelData.name && cb.numbers
             // Tabs: zwischen 120 und 260 breit; passt das nicht, die ersten + "+N"
             readonly property int avail: width - cb.inputW - 30
             readonly property int fits: Math.max(1, Math.floor((avail - 48) / 124))
@@ -358,13 +360,12 @@ Scope {
                     id: tab
                     required property var modelData
                     required property int index
-                    readonly property string code: index >= 0 ? Nav.code(index) : ""  // -1 beim Ausblenden
+                    // Tab-Nummer nur beim Tippen eines Befehls (#split 1,2 …); -1 beim Ausblenden
+                    readonly property string code: bar.typing && index >= 0 ? String(index + 1) : ""
                     readonly property bool current: index === bar.active
-                    readonly property bool lit: bar.typing && cb.hit(code)
+                    readonly property bool lit: false
                     readonly property var look: cb.look(modelData)
                     width: bar.tabW; height: tabs.height
-                    opacity: bar.typing && cb.r.code !== "" && !lit ? 0.35 : 1
-                    Behavior on opacity { NumberAnimation { duration: 120 } }
 
                     // geteilter Tab (#split): gemeinsame Unterstreichung bis zum Nachbarn
                     Rectangle {
@@ -386,6 +387,7 @@ Scope {
                         anchors { left: parent.left; leftMargin: 7; right: parent.right; rightMargin: 7; verticalCenter: parent.verticalCenter }
                         spacing: 7
                         Text {
+                            visible: tab.code !== ""
                             anchors.verticalCenter: parent.verticalCenter
                             text: tab.code
                             font { family: cb.shell.font; pixelSize: 13; bold: true }
@@ -509,7 +511,7 @@ Scope {
         exclusionMode: ExclusionMode.Ignore
         color: "transparent"
 
-        MouseArea { anchors.fill: parent; onClicked: cb.hide() }  // Klick daneben = zu
+        MouseArea { anchors.fill: parent; onClicked: cb.dismiss() }  // Klick daneben = zu
 
         Item {
             id: keys
@@ -601,7 +603,6 @@ Scope {
                         color: modelData.hit ? cb.shell.fill : rowMouse.containsMouse && modelData.act ? cb.shell.hover : "transparent"
                         border.width: modelData.hit ? 1 : 0
                         border.color: cb.shell.hud
-                        opacity: modelData.dim ? 0.4 : 1
                         MouseArea {
                             id: rowMouse
                             anchors.fill: parent
@@ -614,7 +615,7 @@ Scope {
                             anchors { left: parent.left; leftMargin: 6; verticalCenter: parent.verticalCenter }
                             spacing: 8
                             Text {
-                                width: row.modelData.head ? implicitWidth : 70
+                                width: row.modelData.head ? implicitWidth : row.modelData.key ? 70 : 8
                                 text: row.modelData.key
                                 font { family: cb.shell.font; pixelSize: row.modelData.head ? 12 : 13; bold: true }
                                 color: cb.shell.hud

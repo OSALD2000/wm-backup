@@ -1,11 +1,11 @@
 // Vorschau-Raster (Super+Tab): alle Fenster aller Monitore als Kacheln mit dem
 // letzten Bild, Overlay auf dem fokussierten Monitor. Fenster = "grid" aus
-// sidebar.json (shell.state, Reihenfolge wie der Navigator: Monitor links
-// -> rechts, Workspace 1-10). Bilder macht sidebar.py snap() nach
+// sidebar.json (shell.state, Reihenfolge = Workspace 1-12). Bilder macht sidebar.py snap() nach
 // $XDG_RUNTIME_DIR/win-shots/<id>.png; solange das Overlay zu sehen ist, liegt
 // overview.open daneben und snap() pausiert (sonst fotografiert es das Overlay).
-// Tasten: hjkl/Pfeile, Tab/Shift+Tab = weiter/zurueck, a/s/d = erstes Fenster des
-// Monitors, / = Filter, Enter = hin, Entf = schliessen (Raster bleibt offen), Esc.
+// Tasten: hjkl/Pfeile, Tab/Shift+Tab = weiter/zurueck, / = Filter, Enter = hin,
+// Entf = schliessen (Raster bleibt offen), Esc = zu (Fokus ausdruecklich zurueck
+// ans vorher aktive Fenster).
 // Maus: Hover waehlt, Klick = hin, Mittelklick oder ✕ = schliessen.
 // `quickshell ipc call overview toggle|open|close|press NAME|type TEXT|info`.
 // Bewegung wie Tickets.qml: Zeitgeber `clock` staffelt Oeffnen/Schliessen.
@@ -26,7 +26,8 @@ Scope {
 
     property bool open: false
     property string output: ""
-    readonly property string focused: I3.focusedMonitor ? I3.focusedMonitor.name : ""
+    // aus sidebar.json: I3.focusedMonitor bleibt nach "move workspace to output" stehen
+    readonly property string focused: shell.state.focus || (I3.focusedMonitor ? I3.focusedMonitor.name : "")
     // Fokus auf anderem Monitor (Klick, Super+j/k): zu, sonst haelt der exklusive
     // Tastaturfokus alle Tasten fest und das Fenster dort bekommt keine
     onFocusedChanged: if (open && focused !== output) hide()
@@ -39,13 +40,13 @@ Scope {
     property real clock: 0           // 0..900 ms seit dem Oeffnen, beim Schliessen rueckwaerts
     property real breath: 0.7
     property var pointer: null       // letzte Mausposition (Szene)
+    property int prev: 0             // aktives Fenster beim Oeffnen, Esc gibt ihm den Fokus zurueck
 
     readonly property var all: {
         const out = []
         for (const c of shell.state.grid || [])
             for (const w of c.wins || [])
-                out.push(Object.assign({}, w, { ws: c.letter.toUpperCase() + c.number, area: c.area,
-                                                letter: c.letter, here: c.visible }))
+                out.push(Object.assign({}, w, { ws: c.code + " " + c.number, area: c.area, here: c.visible }))
         return out
     }
     readonly property var wins: {
@@ -79,6 +80,7 @@ Scope {
         filter = ""; filtering = false; zapId = 0; goId = 0; pointer = null
         stamp = String(Date.now())
         sel = Math.max(0, all.findIndex(w => w.focused))
+        prev = (all.find(w => w.focused) || {}).id || 0
         Quickshell.execDetached(["touch", flag])
         open = true
         outroAnim.stop(); introAnim.restart()
@@ -88,6 +90,11 @@ Scope {
         if (!open) return
         open = false; filtering = false
         introAnim.stop(); outroAnim.restart()
+    }
+    // Esc: zu und den Fokus ausdruecklich zurueckgeben
+    function dismiss() {
+        hide()
+        if (prev) I3.dispatch(`[con_id=${prev}] focus`)
     }
     function go(w) {
         if (!w) return
@@ -119,12 +126,9 @@ Scope {
         else if (name === "Backtab") sel = wins.length ? (sel - 1 + wins.length) % wins.length : 0
         else if (name === "Return" || name === " ") go(cur)
         else if (name === "Delete") kill(cur)
-        else if (name === "Escape") { if (filter) filter = ""; else hide() }
+        else if (name === "Escape") { if (filter) filter = ""; else dismiss() }
         else if (name === "/") filtering = true
-        else if (name.length === 1 && "asd".includes(name)) {
-            const i = wins.findIndex(w => w.letter === name)
-            if (i >= 0) sel = i
-        } else return false
+        else return false
         return true
     }
 
@@ -140,9 +144,9 @@ Scope {
 
     IpcHandler {
         target: "overview"
-        function toggle(): void { if (ov.open) ov.hide(); else ov.show() }
+        function toggle(): void { if (ov.open) ov.dismiss(); else ov.show() }
         function open(): void { ov.show() }
-        function close(): void { ov.hide() }
+        function close(): void { ov.dismiss() }
         function press(name: string): void { ov.handle(name) }
         function type(text: string): void { ov.filter = text; ov.sel = 0 }
         function info(): string {
@@ -169,7 +173,7 @@ Scope {
             anchors.fill: parent
             color: Qt.alpha(ov.shell.bg, 0.72)
             opacity: ov.stage(0, 160)
-            MouseArea { anchors.fill: parent; onClicked: ov.hide() }
+            MouseArea { anchors.fill: parent; onClicked: ov.dismiss() }
         }
 
         Rectangle {
