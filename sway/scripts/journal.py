@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Trading-Journal (Super+Ctrl+j): Screenshot vom fokussierten Monitor, dann
+"""Trading-Journal (#journal in der Befehlsleiste): Screenshot vom fokussierten Monitor, dann
 das eww-Panel "journal" auf diesem Monitor (ein Formular statt Abfragen).
 
 Panel: "+ <letztes Setup>" (nur Timeframe, solange offen auch Entry-Zeit/Ergebnis/R) oder "Neu" mit

@@ -278,14 +278,15 @@ def watch():
     apps, index = desktop_apps(), icon_index()  # ponytail: nur beim Start; neue Apps nach Super+Shift+C
     events = subprocess.Popen(["swaymsg", "-m", "-t", "subscribe", '["window","workspace","output","tick"]'],
                               stdout=subprocess.PIPE, text=True)
-    last, taken = None, {}
+    last, taken, focus = None, {}, None
     while True:
         tree = swaymsg("-t", "get_tree")
         snap(tree, taken)
         cur = json.dumps({"wins": visible_windows(tree, apps, index),
                           "grid": workspace_entries(tree, apps, index), "places": places(tree),
-                          # Quickshells I3.focusedMonitor bleibt nach "move workspace to output" stehen
-                          "focus": focused_output(tree)})
+                          # Quickshells I3.focusedMonitor bleibt nach "move workspace to output" stehen;
+                          # haelt ein Overlay die Tastatur, ist nichts fokussiert -> letzten Wert behalten
+                          "focus": (focus := focused_output(tree) or focus)})
         if cur != last:
             with open(STATE + ".tmp", "w") as f:
                 f.write(cur)

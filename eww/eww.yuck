@@ -103,7 +103,7 @@
       (button :class "btn ghost small" :visible {learn.has_last} :tooltip "Letzte gespeicherte Session löschen"
         :onclick "~/.config/eww/scripts/learn.py undo" "↶ Letzte Session"))))
 
-; Trading-Journal (Super+Ctrl+j): Formular statt Abfragen. journal.py setzt die
+; Trading-Journal (#journal): Formular statt Abfragen. journal.py setzt die
 ; jr_*-Variablen, macht den Screenshot und oeffnet das Fenster auf dem
 ; fokussierten Monitor. Knoepfe schicken nur Werte aus jr_opts (Indizes /
 ; feste Tokens), Speichern erst, wenn Datum/Zeit/R per Regex passen: nichts
@@ -143,7 +143,7 @@
       (box :orientation "v" :space-evenly false :spacing 3 :hexpand true
         (label :class "ms-title" :xalign 0 :text "Journal")
         (label :class "ms-subtitle" :xalign 0 :text "Screenshot ist gemacht. Setup beschreiben."))
-      (button :class "ms-action" :tooltip "Verwerfen · Super+Ctrl+j"
+      (button :class "ms-action" :tooltip "Verwerfen · nochmal #journal"
         :onclick "~/.config/sway/scripts/journal.py cancel" "✕"))
     ; immer sichtbar, ohne letztes Setup ausgegraut
     (box :class "ms-tabs" :space-evenly true :spacing 4
@@ -182,7 +182,7 @@
       :active {(jr_r == '' || jr_r =~ '^-?[0-9]+([.,][0-9]+)?$') && (jr_time == '' || jr_time =~ '^[0-9]?[0-9]:?[0-9][0-9]$') && (jr_mode == 'add' || (jr_dir != '' && jr_bias != '' && jr_date =~ '^[0-9][0-9][.][0-9][0-9][.][0-9][0-9][0-9][0-9]$'))}
       :onclick "~/.config/sway/scripts/journal.py save ${jr_mode} ${jr_type} ${jr_date} '${jr_time}' ${jr_sym} ${jr_dir == '' ? '-' : jr_dir} ${jr_bias == '' ? '-' : jr_bias} ${jr_model} ${jr_tf} ${jr_res} '${jr_r}'"
       "Speichern  ·  danach Notiz")
-    (label :class "ms-subtitle" :xalign 0 :text "Super+Ctrl+j  Verwerfen    ·    Datei je Setup unter Trading/journaling/")))
+    (label :class "ms-subtitle" :xalign 0 :text "#journal nochmal = Verwerfen    ·    Datei je Setup unter Trading/journaling/")))
 
 ; Agenten (Super+c): laufende Claude-Code-/Codex-Sessions + Verlauf, nach Ordner.
 ; agents.py watch (exec_always) schreibt den Stand, follow liest ihn nur, solange
